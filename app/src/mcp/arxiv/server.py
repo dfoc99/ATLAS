@@ -4,8 +4,8 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 import time
 import threading
-from src.models.mcp_models import ArxivSearchInput
-from src.config.config import config
+from app.src.models.mcp_models import ArxivSearchInput
+from app.src.config.config import config
 
 arxiv_mcp = FastMCP("ArXiv Search Server")
 

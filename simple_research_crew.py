@@ -2,7 +2,7 @@ import os
 
 from crewai import Agent, Crew, LLM, Process, Task
 from crewai_tools import MCPServerAdapter
-from src.config.config import config
+from app.src.config.config import config
 
 class SimpleResearchCrew:
     """

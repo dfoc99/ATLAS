@@ -17,8 +17,8 @@ from typing import Any, Optional
 import httpx
 from pydantic import BaseModel, Field, field_validator
 from fastmcp import FastMCP
-from src.models.mcp_models import SearchNewsInput, TopHeadlinesInput
-from src.config.config import config
+from app.src.models.mcp_models import SearchNewsInput, TopHeadlinesInput
+from app.src.config.config import config
 # ---------------------------------------------------------------------------
 # Constants & configuration
 # ---------------------------------------------------------------------------

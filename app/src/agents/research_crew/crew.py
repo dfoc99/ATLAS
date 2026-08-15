@@ -1,8 +1,8 @@
 from crewai import Agent, Crew, Process, Task, LLM
 from crewai.project import CrewBase, agent, crew, task
 from crewai_tools import MCPServerAdapter
-from mcp import StdioServerParameters   # only needed for stdio servers
-from src.config import config
+from app.src.mcp import StdioServerParameters   # only needed for stdio servers
+from app.src.config import config
 import os
 
 

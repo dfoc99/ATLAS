@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 from crewai import Agent, LLM
 from crewai.flow.flow import Flow, listen, start, and_
 from crewai_tools import MCPServerAdapter
-from src.config.config import config
+from app.src.config.config import config
 
 
 TOPIC = "Agentic Frameworks, Agents, LLMs, Generative AI"

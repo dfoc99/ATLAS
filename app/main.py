@@ -6,8 +6,8 @@ from pydantic import BaseModel, Field
 from crewai import Agent, LLM
 from crewai.flow.flow import Flow, listen, start, and_
 from crewai_tools import MCPServerAdapter
-from src.agents.research_crew.flow import MultiSourceResearchFlow
-from src.config import config
+from app.src.agents.research_crew.flow import MultiSourceResearchFlow
+from app.src.config import config
 from pathlib import Path
 
 def find_project_root(start: Path) -> Path:
