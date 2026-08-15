@@ -1,37 +1,64 @@
-
 import asyncio
+
 from fastmcp import Client
-from typing import Dict, List
-from pydantic import BaseModel, Field
-from crewai import Agent, LLM
-from crewai.flow.flow import Flow, listen, start, and_
 from crewai_tools import MCPServerAdapter
+from langfuse import get_client
+
 from app.src.agents.research_crew.flow import MultiSourceResearchFlow
 from app.src.config import config
-from pathlib import Path
+import os
 
-def find_project_root(start: Path) -> Path:
-    """Walk up from *start* until a directory containing pyproject.toml is found."""
-    for parent in start.parents:
-        if (parent / "pyproject.toml").exists():
-            return parent
-    raise FileNotFoundError("Could not locate project root (no pyproject.toml found).")
+os.environ["LANGFUSE_PUBLIC_KEY"] = config.get("LANGFUSE_PUBLIC_KEY")
+os.environ["LANGFUSE_SECRET_KEY"] = config.get("LANGFUSE_SECRET_KEY")
+os.environ["LANGFUSE_BASE_URL"] = "http://localhost:3000"
 
+langfuse = get_client()
 
-PROJECT_ROOT = find_project_root(Path(__file__).resolve())
 
 async def run_multi_source_research():
-    server_params = {
-        "url": "http://localhost:8000/mcp",
-        "transport": "streamable-http",
-    }
+    trace = langfuse.start_span(
+        name="multi-source-research"
+    )
 
-    with MCPServerAdapter(server_params, connect_timeout=60) as mcp_tools:
-        print("Available tools:", [t.name for t in mcp_tools])
+    try:
+        server_params = {
+            "url": "http://localhost:8000/mcp",
+            "transport": "streamable-http",
+        }
 
-        flow = MultiSourceResearchFlow(mcp_tools=list(mcp_tools))
-        result = flow.kickoff()
-        return result
+        with MCPServerAdapter(
+            server_params,
+            connect_timeout=60,
+        ) as mcp_tools:
+
+            print(
+                "Available tools:",
+                [tool.name for tool in mcp_tools],
+            )
+
+            flow = MultiSourceResearchFlow(
+                mcp_tools=list(mcp_tools)
+            )
+
+            result = flow.kickoff()
+
+            trace.update(
+                output=result,
+            )
+
+            return result
+
+    except Exception as exc:
+        trace.update(
+            level="ERROR",
+            status_message=str(exc),
+        )
+        raise
+
+    finally:
+        trace.end()
+        langfuse.flush()
+
 
 if __name__ == "__main__":
     asyncio.run(run_multi_source_research())
