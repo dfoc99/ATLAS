@@ -1,4 +1,12 @@
-# Python-generated files
+.venv
+*.pyc
+__pycache__/
+
+basics-qa-python
+
+.env
+/output
+!config.json# Python-generated files
 __pycache__/
 *.py[oc]
 build/
