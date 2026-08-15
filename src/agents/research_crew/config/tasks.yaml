@@ -1,0 +1,168 @@
+# CrewAI task configuration
+# Inputs expected from the application:
+# - topics: list/string of research topics
+# - date: report date in YYYY-MM-DD format
+# - audience: optional newsletter audience/context
+#
+# Tasks are ordered to form the research pipeline:
+# search -> scrape -> academic research -> analysis -> editing
+
+search_task:
+  description: |
+    Research the following topics:
+    {topics}
+
+    For each topic, perform multiple targeted web searches using SerperDevTool.
+    Build a source inventory rather than a narrative answer.
+
+    Search strategy:
+    1. Broad discovery queries to map the topic.
+    2. Primary/authoritative-source queries targeting official organizations,
+       original announcements, technical documentation, papers, datasets, or
+       first-party statements.
+    3. Recent queries emphasizing developments within the requested/current
+       reporting period.
+    4. Alternative terminology and competing viewpoints where appropriate.
+
+    For every candidate source, capture title, URL, publisher/domain,
+    publication date when available, discovery query, source type, and a concise
+    reason it is relevant. Deduplicate URLs and prioritize credible, recent,
+    directly relevant sources.
+
+    Do not write the newsletter and do not treat search snippets as verified
+    evidence. Produce a structured inventory for scraper_task and preserve
+    enough metadata to audit how sources were discovered.
+  expected_output: |
+    A structured source inventory grouped by topic. Each source must contain:
+    title, URL, publisher/domain, date if available, source type, relevance,
+    discovery query, and an initial credibility assessment. Include a shortlist
+    of the highest-priority sources for scraping.
+  agent: search_agent
+
+scrape_task:
+  description: |
+    Using the source inventory from search_task, retrieve and verify the most
+    valuable web sources with ScrapeWebsiteTool.
+
+    Prioritize sources using relevance, credibility, recency, primary-source
+    status, and diversity. Extract clean article/document text and retain source
+    metadata. Remove navigation and boilerplate while preserving meaningful
+    headings and evidence.
+
+    Explicitly classify each source as accessible, partially accessible,
+    paywalled/login-gated, dead/unavailable, or extraction-failed. Never infer
+    article contents from a title or snippet when the page cannot be accessed.
+
+    Return source records that downstream analysis can cite and audit.
+  expected_output: |
+    A verified source dossier containing, for each processed source:
+    title, publisher, author if available, publication/update date, canonical URL,
+    accessibility status, cleaned relevant text, key evidence passages or
+    paraphrased evidence notes, and any extraction/paywall/dead-link warnings.
+  agent: scraper_agent
+  context:
+    - search_task
+
+arxiv_task:
+  description: |
+    Independently investigate recent academic literature relevant to:
+    {topics}
+
+    Use ArxivSearchTool with multiple focused searches. Favor recent papers and
+    technically relevant work, while retaining seminal older work only when it
+    materially improves interpretation.
+
+    For every selected paper record title, authors, arXiv identifier/URL,
+    submission/update date, abstract, relevance to the topic, and why it matters.
+    Identify duplicate or substantially overlapping papers. Clearly label all
+    arXiv material as preprints and do not imply peer review.
+
+    This task should complement, not merely duplicate, the web-source research.
+  expected_output: |
+    A ranked list of relevant arXiv papers, with metadata, abstracts or concise
+    abstract-derived summaries, relevance rationale, recency information, and
+    an explicit preprint-status note.
+  agent: arxiv_agent
+
+analysis_task:
+  description: |
+    Synthesize the verified web evidence from scrape_task and the academic
+    literature from arxiv_task for these topics:
+    {topics}
+
+    Build an evidence-backed research brief for an editor.
+
+    For each major finding:
+    - State the finding clearly.
+    - Explain why it matters.
+    - Rank its significance.
+    - Identify the strongest supporting sources.
+    - Assess evidence strength and recency.
+    - Note contradictions, limitations, or uncertainty.
+    - Separate established facts from interpretation.
+
+    Use source triangulation where possible. Prefer primary evidence and
+    independent corroboration. Do not manufacture missing evidence, citations,
+    statistics, quotations, dates, or causal claims. Treat arXiv papers as
+    preprints unless the supplied evidence establishes otherwise.
+
+    The result must be editorially useful: prioritize signal, not a catalogue of
+    every source discovered.
+  expected_output: |
+    An editorial research brief containing:
+    1. Executive summary.
+    2. Ranked findings with significance rationale.
+    3. Evidence and source links for each finding.
+    4. Contradictions/uncertainties and confidence assessment.
+    5. Relevant recent arXiv research, clearly marked as preprints.
+    6. Suggested story angles and what should not be claimed.
+  agent: analyst_agent
+  context:
+    - scrape_task
+    - arxiv_task
+
+editor_task:
+  description: |
+    Write the final Markdown newsletter for the research date:
+    {date}
+
+    Topics:
+    {topics}
+
+    Audience/context:
+    {audience}
+
+    Use analysis_task as the editorial source of truth. Produce a publication-
+    ready newsletter that emphasizes the most significant and well-supported
+    findings.
+
+    Required editorial behavior:
+    - Start with a useful title and concise framing.
+    - Organize sections by importance and reader value, not by agent or tool.
+    - Explain technical or specialized concepts when needed.
+    - Attribute substantive claims and preserve source URLs.
+    - Distinguish facts, interpretations, and uncertainty.
+    - Mention meaningful disagreements or limitations instead of hiding them.
+    - Include recent academic findings where they add genuine value, explicitly
+      identifying arXiv work as preprints.
+    - Do not cite dead/paywalled/unverified pages as though their contents were
+      independently verified.
+    - Do not invent facts, quotes, statistics, dates, sources, or links.
+    - Keep prose concise and avoid repeating the same finding in multiple sections.
+    - End with a compact "Sources" or equivalent section when appropriate.
+
+    The final artifact must be Markdown and publication-ready.
+  expected_output: |
+    A complete Markdown newsletter with:
+    - title
+    - short introduction
+    - prioritized research sections
+    - evidence-backed findings and source links
+    - relevant caveats/uncertainties
+    - recent academic findings where relevant
+    - final source list
+  output_file: "output/report{date}.md"
+  create_directory: true
+  agent: editor_agent
+  context:
+    - analysis_task
