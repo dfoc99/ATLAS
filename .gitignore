@@ -2,6 +2,7 @@
 *.pyc
 __pycache__/
 
+basics-qa-python
 
 .env
 /output
