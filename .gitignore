@@ -6,4 +6,4 @@ basics-qa-python
 
 .env
 /output
-/basics-qa-python
+!config.json
