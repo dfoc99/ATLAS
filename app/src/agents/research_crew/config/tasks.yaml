@@ -166,3 +166,127 @@ editor_task:
   agent: editor_agent
   context:
     - analysis_task
+
+
+
+planner_task:
+  description: >
+    Create the baseline ResearchPlan for the current research run.
+
+    Inputs:
+
+    ResearchRun:
+      - run_id
+      - topic_id
+      - scheduled_at
+      - started_at
+      - previous_successful_run_id
+      - research_policy_version
+
+    ResearchPolicy:
+      - required research categories
+      - minimum baseline queries per required category
+      - freshness constraints
+      - allowed search families
+      - source requirements
+      - maximum baseline query budget
+
+    HistoricalResearchContext:
+      - recently important stories
+      - recently discovered entities
+      - known terminology
+      - previous search performance
+      - unresolved research gaps
+
+    The Research Policy is authoritative. Historical context may influence
+    how the research is performed, but may never cause a required category
+    to be removed or violate a policy constraint.
+
+    Create a bounded set of baseline SearchTasks.
+
+    Every required category must satisfy its configured minimum baseline
+    query count, assuming the ResearchPolicy is internally feasible.
+
+    Prioritize additional searches using:
+      1. category priority
+      2. expected information gain
+      3. historical evidence
+      4. relevance to important recent developments
+
+    Use only search families allowed by the ResearchPolicy.
+
+    Each SearchTask must contain:
+      - id
+      - category_id
+      - family
+      - query
+      - priority
+      - information_gain
+      - purpose
+      - expected_information
+      - freshness_window
+      - target_source_domains
+      - planning_reason
+
+    planning_reason may be null for routine searches and should be populated
+    when the query represents a non-obvious planning decision.
+
+    Create structured MonitoredEntity objects for entities that deserve
+    additional attention.
+
+    Do not execute searches.
+    Do not evaluate sources.
+    Do not determine factual truth.
+    Do not synthesize the final answer.
+    Do not perform adaptive research.
+    Do not decide whether the overall research run is complete.
+
+    The resulting plan must contain no duplicate queries and should avoid
+    near-duplicate searches unless they have materially different objectives
+    or target domains.
+
+  expected_output: >
+    A valid ResearchPlan with:
+
+    category_plans:
+      Each required category with:
+        - category_id
+        - priority
+
+    search_tasks:
+      A bounded list of baseline SearchTasks.
+
+    monitored_entities:
+      Structured entities requiring additional attention.
+
+    planning_trace:
+      Concise explanations of important planning decisions.
+
+    Validation requirements:
+
+      1. Every required category has at least its configured minimum number
+         of baseline SearchTasks.
+
+      2. The number of SearchTasks does not exceed
+         ResearchPolicy.search_budget.max_baseline_queries.
+
+      3. Every SearchTask.family belongs to
+         ResearchPolicy.allowed_search_families.
+
+      4. Every SearchTask.category_id references a valid policy category.
+
+      5. Every SearchTask.priority is HIGH, MEDIUM, or LOW.
+
+      6. Every SearchTask.information_gain is an integer from 1 to 5.
+
+      7. Every SearchTask.freshness_window is a valid ISO-8601 duration
+         compatible with the ResearchPolicy.
+
+      8. target_source_domains contains actual web domains.
+
+      9. Queries are unique and should not be near-duplicates.
+
+      10. HistoricalResearchContext may influence query selection and
+          prioritization but cannot override ResearchPolicy requirements.
+
+  agent: planner

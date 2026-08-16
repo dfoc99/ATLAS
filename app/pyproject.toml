@@ -5,5 +5,8 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "crewai-tools[mcp]>=1.15.16",
+    "fastmcp>=3.4.7",
     "langfuse>=4.14.4",
+    "opentelemetry-sdk>=1.42.1",
 ]

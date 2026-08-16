@@ -9,8 +9,13 @@
             {"X":"X"},
         "REDDIT_API":
             {"X":"X"},
-        "ARXIV_API":
-            {"X":"X"},
+        "ARXIV":
+            {
+                "MIN_INTERVAL":3.0,
+                "ARXIV_API_URL": "https://export.arxiv.org/api/query",
+                "ATOM_NS": "http://www.w3.org/2005/Atom",
+                "ARXIV_NS": "http://arxiv.org/schemas/atom"
+            },
         "GNEWS":
             {
                 "BASE_URL": "https://gnews.io/api/v4",
@@ -18,5 +23,15 @@
                 "MAX_ARTICLES": 100,
                 "API_KEY_ENV": "GNEWS_API_KEY"
             }
-    }
+    },
+    "SEARCH_PARAMETERS":
+    {
+        "MAX_SEARCH_TASKS": 30,
+        "MAX_RESULTS_PER_TASK": 20,
+        "MAX_PAGES_PER_TASK": 3,
+        "MAX_CONCURRENT_TASKS": 6,
+        "REQUEST_TIMEOUT_SECONDS": 60,
+        "MAX_RETRIES": 2
+    }  
+    
 }

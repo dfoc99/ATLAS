@@ -4,13 +4,28 @@ from fastmcp import Client
 from crewai_tools import MCPServerAdapter
 from langfuse import get_client
 
-from app.src.agents.research_crew.flow import MultiSourceResearchFlow
-from app.src.config import config
+from src.agents.research_crew.flow import MultiSourceResearchFlow
+from src.config import config
 import os
+import resend
 
 os.environ["LANGFUSE_PUBLIC_KEY"] = config.get("LANGFUSE_PUBLIC_KEY")
 os.environ["LANGFUSE_SECRET_KEY"] = config.get("LANGFUSE_SECRET_KEY")
-os.environ["LANGFUSE_BASE_URL"] = "http://localhost:3000"
+os.environ["LANGFUSE_BASE_URL"] = config.get("LANGFUSE_BASE_URL")
+
+resend.api_key = config.get("RESEND_API_KEY")
+
+def send_email(targets: list[str])-> resend.Emails.send:
+    params: resend.Emails.SendParams = {
+      "from": "onboarding@resend.dev",
+      "to": [targets],
+      "subject": "Olá",
+      "html": "<p>Congrats on sending your <strong>first email</strong>!</p>"
+    }
+    email = resend.Emails.send(params)
+    print(email)
+    return "Email sent"
+
 
 langfuse = get_client()
 

@@ -4,12 +4,12 @@ from fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app.src.mcp.arxiv.server import arxiv_mcp
-from app.src.mcp.dev.server import dev_mcp
-from app.src.mcp.github.server import github_mcp
-from app.src.mcp.hackernews.server import hackernews_mcp
-from app.src.mcp.reddit.server import reddit_mcp
-from app.src.mcp.gnews.server import gnews_mcp
+from src.mcp.arxiv.server import arxiv_mcp
+from src.mcp.dev.server import dev_mcp
+from src.mcp.github.server import github_mcp
+from src.mcp.hackernews.server import hackernews_mcp
+from src.mcp.reddit.server import reddit_mcp
+from src.mcp.gnews.server import gnews_mcp
 
 
 mcp = FastMCP(

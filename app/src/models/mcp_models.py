@@ -17,24 +17,24 @@ class ArxivPaper:
     arxiv_id:str|None; title:str|None; abstract:str|None; authors:list[str]; published:str|None; updated:str|None; arxiv_url:str|None; pdf_url:str|None; categories:list[str]
 
 
+from datetime import date
+from pydantic import BaseModel, Field
+
+
 class ArxivSearchInput(BaseModel):
-    query: str = Field(
-        description="Search query. Supports field prefixes (ti:, au:, abs:, cat:, all:) and operators AND, OR, ANDNOT"
-    )
+    query: str = Field(..., min_length=1)
     max_results: int = Field(
-        default=5,
-        description="Maximum number of results to return (1-50 recommended)",
+        default=10,
         ge=1,
-        le=50,
+        le=100,
     )
-    sort_by: str = Field(
-        default="relevance",
-        description="Sort by: relevance, lastUpdatedDate, or submittedDate",
-    )
-    sort_order: str = Field(
-        default="descending",
-        description="ascending or descending",
-    )
+
+    start: int = Field(default=0,ge=0)
+    sort_by: str = Field(default="relevance")
+    sort_order: str = Field(default="descending")
+    published_after: date | None = None
+    published_before: date | None = None
+    
 # --------------------------------------
 # Dev
 # --------------------------------------

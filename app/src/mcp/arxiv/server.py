@@ -1,123 +1,345 @@
-from fastmcp import FastMCP
-import urllib.request
-import urllib.parse
-import xml.etree.ElementTree as ET
-import time
+"""ArXiv MCP search server."""
+
+from __future__ import annotations
+
 import threading
-from app.src.models.mcp_models import ArxivSearchInput
-from app.src.config.config import config
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from typing import Any
+
+from fastmcp import FastMCP
+from src.config.config import config
+from src.models.mcp_models import ArxivSearchInput
+
 
 arxiv_mcp = FastMCP("ArXiv Search Server")
+config_mcp = config.get("MCP")
+arxiv_config = config_mcp.get("ARXIV")
 
-# ---------- Rate limiting (1 request every 3 seconds) ----------
+# ---------------------------------------------------------------------------
+# Rate limiting
+# ---------------------------------------------------------------------------
+
 _last_request_time = 0.0
 _rate_limit_lock = threading.Lock()
-MIN_INTERVAL = 3.0  # seconds
+
+MIN_INTERVAL = int(arxiv_config.get("MIN_INTERVAL"))
 
 
-def _wait_for_rate_limit():
-    """Ensure at least MIN_INTERVAL seconds between requests."""
+def _wait_for_rate_limit() -> None:
+    """Ensure at least MIN_INTERVAL seconds between ArXiv API requests."""
     global _last_request_time
+
     with _rate_limit_lock:
-        now = time.time()
+        now = time.monotonic()
         elapsed = now - _last_request_time
+
         if elapsed < MIN_INTERVAL:
             time.sleep(MIN_INTERVAL - elapsed)
-        _last_request_time = time.time()
-# ---------------------------------------------------------------
 
-mcp = config.get("MCP")
+        _last_request_time = time.monotonic()
+
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+ARXIV_API_URL = arxiv_config.get("ARXIV_API_URL")
+ATOM_NS = arxiv_config.get("ATOM_NS")
+ARXIV_NS = arxiv_config.get("ARXIV_NS")
+
+
+NS = {
+    "atom": ATOM_NS,
+    "arxiv": ARXIV_NS,
+}
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _format_arxiv_date(value: Any, *, end_of_day: bool = False) -> str | None:
+    """
+    Convert a date-like value to ArXiv's submittedDate format.
+
+    ArXiv expects:
+        YYYYMMDDHHMMSS
+
+    Examples:
+        2025-01-01 -> 20250101000000
+        2025-01-01 (upper bound) -> 20250101235959
+    """
+    if value is None:
+        return None
+
+    value = str(value).strip()
+
+    if not value:
+        return None
+
+    # datetime/date ISO representation
+    if "T" in value:
+        value = value.split("T", 1)[0]
+
+    if " " in value:
+        value = value.split(" ", 1)[0]
+
+    # Already YYYY-MM-DD
+    if len(value) == 10 and value[4] == "-" and value[7] == "-":
+        date_part = value.replace("-", "")
+
+        if end_of_day:
+            return f"{date_part}235959"
+
+        return f"{date_part}000000"
+
+    # Already YYYYMMDD
+    if len(value) == 8 and value.isdigit():
+        if end_of_day:
+            return f"{value}235959"
+
+        return f"{value}000000"
+
+    return None
+
+
+def _add_date_filters(
+    query: str,
+    published_after: Any = None,
+    published_before: Any = None,
+) -> str:
+    """
+    Add ArXiv submittedDate range filters to an existing search query.
+    """
+    filters: list[str] = []
+
+    after = _format_arxiv_date(published_after)
+    before = _format_arxiv_date(published_before, end_of_day=True)
+
+    if after:
+        filters.append(f"submittedDate:[{after} TO 99991231235959]")
+
+    if before:
+        filters.append(f"submittedDate:[00000101000000 TO {before}]")
+
+    if not filters:
+        return query
+
+    # A single range is enough, but using AND keeps the logic explicit.
+    return f"({query}) AND " + " AND ".join(filters)
+
+
+def _text(
+    element: ET.Element | None,
+    default: str = "",
+) -> str:
+    """Safely extract and normalize XML text."""
+    if element is None or element.text is None:
+        return default
+
+    return " ".join(element.text.split())
+
+
+def _extract_links(entry: ET.Element) -> tuple[str, str]:
+    """
+    Extract the canonical abstract page and PDF URL from an ArXiv entry.
+    """
+    abstract_url = ""
+    pdf_url = ""
+
+    for link in entry.findall("atom:link", NS):
+        href = link.get("href", "")
+        rel = link.get("rel", "")
+        link_type = link.get("type", "")
+
+        if not href:
+            continue
+
+        if rel == "alternate":
+            abstract_url = href
+
+        elif link_type == "application/pdf" or "pdf" in rel.lower():
+            pdf_url = href
+
+    return abstract_url, pdf_url
+
+
+def _extract_arxiv_id(id_url: str) -> str:
+    """Extract the ArXiv identifier from the Atom id URL."""
+    if not id_url:
+        return ""
+
+    marker = "/abs/"
+
+    if marker in id_url:
+        return id_url.split(marker, 1)[1]
+
+    return id_url.rstrip("/").split("/")[-1]
+
+
+def _parse_entry(entry: ET.Element) -> dict[str, Any]:
+    """Convert an ArXiv Atom entry into a structured dictionary."""
+    title = _text(entry.find("atom:title", NS), "No title")
+    summary = _text(entry.find("atom:summary", NS), "No abstract available")
+
+    published_raw = _text(entry.find("atom:published", NS))
+    updated_raw = _text(entry.find("atom:updated", NS))
+
+    published = published_raw[:10] if published_raw else None
+    updated = updated_raw[:10] if updated_raw else None
+
+    authors: list[str] = []
+
+    for author in entry.findall("atom:author", NS):
+        name = _text(author.find("atom:name", NS))
+
+        if name:
+            authors.append(name)
+
+    categories = [
+        category.get("term")
+        for category in entry.findall("atom:category", NS)
+        if category.get("term")
+    ]
+
+    id_url = _text(entry.find("atom:id", NS))
+    arxiv_id = _extract_arxiv_id(id_url)
+
+    abstract_url, pdf_url = _extract_links(entry)
+
+    # Fallbacks for malformed/incomplete Atom responses.
+    if not abstract_url and arxiv_id:
+        abstract_url = f"https://arxiv.org/abs/{arxiv_id}"
+
+    if not pdf_url and arxiv_id:
+        pdf_url = f"https://arxiv.org/pdf/{arxiv_id}.pdf"
+
+    return {
+        "title": title,
+        "authors": authors,
+        "summary": summary,
+        "abstract": summary,
+        "published": published,
+        "published_at": published_raw or None,
+        "updated": updated,
+        "arxiv_id": arxiv_id,
+        "id": abstract_url or id_url,
+        "url": abstract_url or id_url,
+        "pdf_url": pdf_url,
+        "categories": categories,
+    }
+
+
+# ---------------------------------------------------------------------------
+# MCP tool
+# ---------------------------------------------------------------------------
+
 
 @arxiv_mcp.tool()
-def search_arxiv(input: ArxivSearchInput) -> str:
+def search_arxiv(input: ArxivSearchInput) -> list[dict[str, Any]]:
     """
-        Search arXiv for academic papers using the official ArXiv API.
-        Rate-limited to 1 request every 3 seconds.
-        Returns titles, authors, abstracts, arXiv IDs, categories and PDF links.
+    Search ArXiv using the official ArXiv API.
+
+    Returns structured paper records containing:
+    - title
+    - authors
+    - abstract
+    - publication date
+    - ArXiv ID
+    - categories
+    - abstract URL
+    - PDF URL
+
+    Requests are rate-limited to one request every three seconds.
     """
     _wait_for_rate_limit()
 
-    base_url = "https://export.arxiv.org/api/query"
-    params = {
-            "search_query": input.query,
-            "start": 0,
-            "max_results": input.max_results,
-            "sortBy": input.sort_by,
-            "sortOrder": input.sort_order,
-        }
-    
-    url = f"{base_url}?{urllib.parse.urlencode(params)}"
+    query = input.query.strip()
 
-    try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            xml_data = response.read()
-    except Exception as e:
-        return f"Error fetching from ArXiv API: {str(e)}"
+    if not query:
+        return []
 
-    # ---------- XML Parsing ----------
-    root = ET.fromstring(xml_data)
+    max_results = max(1, min(int(input.max_results), 100))
 
-    ns = {
-        "atom": "http://www.w3.org/2005/Atom",
-        "arxiv": "http://arxiv.org/schemas/atom",
+    start = max(0, int(getattr(input, "start", 0)))
+
+    sort_by = getattr(input, "sort_by", "relevance") or "relevance"
+    sort_order = getattr(input, "sort_order", "descending") or "descending"
+
+    # Protect the API from unsupported values.
+    allowed_sort_by = {
+        "relevance",
+        "lastUpdatedDate",
+        "submittedDate",
     }
 
-    entries = root.findall("atom:entry", ns)
+    allowed_sort_order = {
+        "ascending",
+        "descending",
+    }
+
+    if sort_by not in allowed_sort_by:
+        sort_by = "relevance"
+
+    if sort_order not in allowed_sort_order:
+        sort_order = "descending"
+
+    query = _add_date_filters(
+        query,
+        published_after=getattr(input, "published_after", None),
+        published_before=getattr(input, "published_before", None),
+    )
+
+    params = {
+        "search_query": query,
+        "start": start,
+        "max_results": max_results,
+        "sortBy": sort_by,
+        "sortOrder": sort_order,
+    }
+
+    url = f"{ARXIV_API_URL}?{urllib.parse.urlencode(params)}"
+
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "ArxivSearchMCP/1.0",
+                "Accept": "application/atom+xml",
+            },
+        )
+
+        with urllib.request.urlopen(request, timeout=30) as response:
+            xml_data = response.read()
+
+    except Exception as exc:
+        # Return a structured error rather than mixing errors into
+        # the normal paper-result schema.
+        return [
+            {
+                "error": f"Error fetching from ArXiv API: {exc}",
+                "query": query,
+            }
+        ]
+
+    try:
+        root = ET.fromstring(xml_data)
+
+    except ET.ParseError as exc:
+        return [
+            {
+                "error": f"Invalid XML returned by ArXiv API: {exc}",
+                "query": query,
+            }
+        ]
+
+    entries = root.findall("atom:entry", NS)
 
     if not entries:
-        return "No papers found for the given query."
+        return []
 
-    results = []
-    for i, entry in enumerate(entries, 1):
-        # Title
-        title_elem = entry.find("atom:title", ns)
-        title = title_elem.text.strip().replace("\n", " ") if title_elem is not None else "No title"
-
-        # Abstract / Summary
-        summary_elem = entry.find("atom:summary", ns)
-        summary = (
-            summary_elem.text.strip().replace("\n", " ")
-            if summary_elem is not None
-            else "No abstract available"
-        )
-
-        # Published date
-        published_elem = entry.find("atom:published", ns)
-        published = published_elem.text[:10] if published_elem is not None else "Unknown"
-
-        # Authors
-        authors = [
-            a.find("atom:name", ns).text
-            for a in entry.findall("atom:author", ns)
-            if a.find("atom:name", ns) is not None
-        ]
-        authors_str = ", ".join(authors[:6])
-        if len(authors) > 6:
-            authors_str += " et al."
-
-        # arXiv ID and links
-        id_elem = entry.find("atom:id", ns)
-        id_url = id_elem.text if id_elem is not None else ""
-        arxiv_id = id_url.split("/abs/")[-1] if "/abs/" in id_url else "unknown"
-        pdf_url = f"https://arxiv.org/pdf/{arxiv_id}.pdf"
-
-        # Categories
-        categories = [
-            c.get("term")
-            for c in entry.findall("atom:category", ns)
-            if c.get("term")
-        ]
-        cats_str = ", ".join(categories) if categories else "N/A"
-
-        # Build readable result
-        results.append(
-            f"**{i}. {title}**\n"
-            f"Authors: {authors_str}\n"
-            f"Published: {published} | Categories: {cats_str}\n"
-            f"arXiv ID: {arxiv_id}\n"
-            f"Abstract: {summary[:450]}{'...' if len(summary) > 450 else ''}\n"
-            f"PDF: {pdf_url}\n"
-            f"Abstract page: {id_url}\n"
-        )
-
-    return "\n---\n".join(results)
+    return [_parse_entry(entry) for entry in entries]
