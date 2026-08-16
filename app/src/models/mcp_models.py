@@ -198,10 +198,3 @@ class TopHeadlinesInput(BaseModel):
 class HackerNewsItem:
  id:int; type:str|None; title:str|None; text:str|None; url:str|None; score:int|None; by:str|None; time:int|None; descendants:int|None
 
-# --------------------------------------
-# Reddit
-# -------------------------------------
-
-@dataclass(frozen=True)
-class RedditPost:
- id:str|None; title:str|None; selftext:str|None; url:str|None; subreddit:str|None; score:int|None; num_comments:int|None; created_utc:float|None; permalink:str|None; author:str|None

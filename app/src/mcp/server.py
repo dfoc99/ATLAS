@@ -8,7 +8,6 @@ from src.mcp.arxiv.server import arxiv_mcp
 from src.mcp.dev.server import dev_mcp
 from src.mcp.github.server import github_mcp
 from src.mcp.hackernews.server import hackernews_mcp
-from src.mcp.reddit.server import reddit_mcp
 from src.mcp.gnews.server import gnews_mcp
 
 
@@ -24,7 +23,6 @@ mcp.mount(arxiv_mcp, namespace="arxiv")
 mcp.mount(dev_mcp, namespace="dev")
 mcp.mount(github_mcp, namespace="github")
 mcp.mount(hackernews_mcp, namespace="hackernews")
-mcp.mount(reddit_mcp, namespace="reddit")
 mcp.mount(gnews_mcp, namespace="gnews")
 
 @mcp.custom_route("/health", methods=["GET"])

@@ -29,7 +29,7 @@ PLANNER_SYSTEM_HINT = """
         {
         "id": "<uuid or short unique id>",
         "category_id": "<e.g. theoretical | implementation | community | industry | dx>",
-        "family": "<one of: arxiv | github | reddit | hackernews | gnews | dev>",
+        "family": "<one of: arxiv | github | hackernews | gnews | dev>",
         "query": "<concrete search query>",
         "priority": "<HIGH | MEDIUM | LOW>",
         "information_gain": <float 0-1>,

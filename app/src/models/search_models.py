@@ -32,7 +32,7 @@ class SearchTask(BaseModel):
     )
     family: str = Field(
         ...,
-        description="Source family the executor should target (arxiv, github, reddit, ...)",
+        description="Source family the executor should target (arxiv, github, ...)",
     )
     query: str = Field(..., min_length=1)
     priority: str = Field(

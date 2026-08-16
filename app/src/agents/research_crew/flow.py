@@ -15,7 +15,6 @@ class ResearchState(BaseModel):
     # Per-source raw outputs
     arxiv: str = ""
     github: str = ""
-    reddit: str = ""
     hackernews: str = ""
     gnews: str = ""
     dev: str = ""
@@ -43,7 +42,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
 
     def _group_tools(self, tools: list) -> Dict[str, list]:
         groups = {
-            "arxiv": [], "github": [], "reddit": [],
+            "arxiv": [], "github": [],
             "hackernews": [], "gnews": [], "dev": []
         }
         for t in tools:
@@ -101,20 +100,6 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
         return "github_done"
 
     @start()
-    def reddit_lane(self):
-        agent = self._make_source_agent(
-            "reddit",
-            "Practitioner Community Analyst",
-            "real-world usage, pain points, comparisons, and practitioner opinions"
-        )
-        result = agent.kickoff(
-            f"Gather practitioner discussions about: {self.state.topic}\n"
-            "Focus on what developers actually struggle with, prefer, and recommend."
-        )
-        self.state.reddit = result.raw
-        return "reddit_done"
-
-    @start()
     def hackernews_lane(self):
         agent = self._make_source_agent(
             "hackernews",
@@ -160,7 +145,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # CONVERGENCE
     # ------------------------------------------------------------------
 
-    @listen(and_(arxiv_lane, github_lane, reddit_lane, hackernews_lane, gnews_lane, dev_lane))
+    @listen(and_(arxiv_lane, github_lane, hackernews_lane, gnews_lane, dev_lane))
     def analyze(self):
         """All lanes finished → synthesize."""
         analyst = Agent(
@@ -183,9 +168,6 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
 
             === GitHub (code & implementations) ===
             {self.state.github}
-
-            === Reddit (practitioners) ===
-            {self.state.reddit}
 
             === Hacker News (tech community) ===
             {self.state.hackernews}

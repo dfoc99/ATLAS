@@ -37,7 +37,6 @@ def validate_plan(
     allowed_families = {
         "arxiv",
         "github",
-        "reddit",
         "hackernews",
         "gnews",
         "dev",

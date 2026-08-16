@@ -34,6 +34,7 @@ from src.models.state_models import ResearchState, TOPIC
 from src.retrieval.processor import RetrievalProcessor
 from src.search.executor import MCPSearchExecutor
 from src.search.validator import validate_plan
+from src.config.config import config
 
 logger = logging.getLogger(__name__)
 
@@ -56,10 +57,10 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
             self.llm = llm
         else:
             self.llm = LLM(
-                model="gpt-4o-mini",  # replace with your preferred model
-                timeout=120,
-                max_retries=3,
-                api_key=openai_api_key,
+            model="gpt-5-nano",
+            timeout=120,
+            max_retries=3,
+            api_key=openai_api_key,
             )
 
         self.search_executor = MCPSearchExecutor(

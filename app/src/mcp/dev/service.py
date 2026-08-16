@@ -1,57 +1,229 @@
-import os,httpx
-BASE="https://dev.to/api"
-class DevError(Exception):pass
-class DevValidationError(DevError):pass
-def h():
-    x={
-        "Accept":"application/json",
-        "User-Agent":"technical-content-mcp/0.3.0"
+from __future__ import annotations
+
+from typing import Any
+from src.config.config import config
+import httpx
+
+mcp_config = config.get("MCP")
+dev_config = mcp_config.get("DEV")
+
+BASE_URL         = dev_config.get("BASE_URL")
+DEFAULT_PER_PAGE = dev_config.get("DEFAULT_PER_PAGE")
+MAX_PER_PAGE     = dev_config.get("MAX_PER_PAGE")
+DEFAULT_TIMEOUT  = dev_config.get("DEFAULT_TIMEOUT")
+
+class DevValidationError(ValueError):
+    """Raised when a DEV API request contains invalid parameters."""
+
+
+class DevError(RuntimeError):
+    """Raised when the DEV API cannot fulfill a request."""
+
+
+async def search(
+    query: str,
+    per_page: int = DEFAULT_PER_PAGE,
+    page: int = 1,
+    top: int | None = None,
+) -> list[dict[str, Any]]:
+    """Search DEV/Forem articles."""
+
+    query = query.strip()
+
+    if not query:
+        raise DevValidationError("Query must not be empty.")
+
+    if per_page < 1 or per_page > MAX_PER_PAGE:
+        raise DevValidationError(
+            f"per_page must be between 1 and {MAX_PER_PAGE}."
+        )
+
+    if page < 1:
+        raise DevValidationError("page must be greater than or equal to 1.")
+
+    if top is not None and top < 1:
+        raise DevValidationError("top must be greater than or equal to 1.")
+
+    params: dict[str, Any] = {
+        "q": query,
+        "per_page": per_page,
+        "page": page,
     }
-    if os.getenv("DEV_API_KEY"):
-        x["api-key"]=os.environ["DEV_API_KEY"]
-    return x
+
+    try:
+        payload = await _get("/articles", params=params)
+    except DevError:
+        raise
+
+    articles = _extract_articles(payload)
+
+    if top is not None:
+        articles = articles[:top]
+
+    return [
+        _normalize_article(article)
+        for article in articles
+        if isinstance(article, dict)
+    ]
 
 
-async def search(query,per_page=10,page=1,top=None):
-    if not isinstance(query,str) or not query.strip():
-        raise DevValidationError("query must be non-empty.")
-    if not 1<=per_page<=50 or page<1:
-        raise DevValidationError("invalid pagination.")
-    
-    p={
-        "q":query.strip(),
-        "per_page":per_page,
-        "page":page
+async def get_article(
+    article_id: int | None = None,
+    username: str | None = None,
+    slug: str | None = None,
+) -> dict[str, Any]:
+    """Retrieve a single DEV article."""
+
+    identifiers = sum(
+        value is not None
+        for value in (article_id, username, slug)
+    )
+
+    if identifiers != 1:
+        raise DevValidationError(
+            "Provide exactly one of article_id, username, or slug."
+        )
+
+    if article_id is not None:
+        if article_id < 1:
+            raise DevValidationError(
+                "article_id must be greater than or equal to 1."
+            )
+
+        path = f"/articles/{article_id}"
+
+    else:
+        if not username or not username.strip():
+            raise DevValidationError("username must not be empty.")
+
+        if not slug or not slug.strip():
+            raise DevValidationError("slug must not be empty.")
+
+        path = f"/articles/{username.strip()}/{slug.strip()}"
+
+    payload = await _get(path)
+
+    if not isinstance(payload, dict):
+        raise DevError("DEV API returned an invalid article response.")
+
+    return _normalize_article(payload, include_content=True)
+
+
+async def _get(
+    path: str,
+    *,
+    params: dict[str, Any] | None = None,
+) -> Any:
+    """Perform a GET request against the DEV API."""
+
+    url = f"{BASE_URL.rstrip('/')}/{path.lstrip('/')}"
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=DEFAULT_TIMEOUT,
+            follow_redirects=True,
+        ) as client:
+            response = await client.get(url, params=params)
+
+    except httpx.HTTPError as exc:
+        raise DevError("Unable to reach the DEV API.") from exc
+
+    if response.status_code == 404:
+        raise DevError("DEV resource was not found.")
+
+    if response.status_code >= 400:
+        detail = _error_detail(response)
+
+        raise DevError(
+            f"DEV API request failed with status "
+            f"{response.status_code}: {detail}"
+        )
+
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise DevError(
+            "DEV API returned invalid JSON."
+        ) from exc
+
+
+def _extract_articles(payload: Any) -> list[Any]:
+    """Normalize common DEV/Forem response envelopes."""
+
+    if isinstance(payload, list):
+        return payload
+
+    if isinstance(payload, dict):
+        for key in ("articles", "results", "items", "data"):
+            value = payload.get(key)
+
+            if isinstance(value, list):
+                return value
+
+    raise DevError("DEV API returned an unexpected search response.")
+
+
+def _normalize_article(
+    article: dict[str, Any],
+    *,
+    include_content: bool = False,
+) -> dict[str, Any]:
+    """Return a stable representation consumed by the adapter."""
+
+    result: dict[str, Any] = {
+        "id": article.get("id"),
+        "title": article.get("title") or "",
+        "description": (
+            article.get("description")
+            or article.get("body_markdown")
+            or ""
+        ),
+        "url": (
+            article.get("url")
+            or article.get("canonical_url")
+            or ""
+        ),
+        "published_at": (
+            article.get("published_at")
+            or article.get("published_timestamp")
+            or article.get("created_at")
+        ),
+        "created_at": article.get("created_at"),
+        "updated_at": article.get("updated_at"),
+        "publisher": "DEV Community",
+        "site": "DEV Community",
+        "author": article.get("user"),
+        "tags": article.get("tag_list", []),
     }
-    p.update({"top":top} if top is not None else {})
-    
+
+    if include_content:
+        result.update(
+            {
+                "body_markdown": article.get("body_markdown"),
+                "body_html": article.get("body_html"),
+                "reading_time_minutes": article.get(
+                    "reading_time_minutes"
+                ),
+            }
+        )
+
+    return result
+
+
+def _error_detail(response: httpx.Response) -> str:
+    """Extract a useful error message without exposing response internals."""
+
     try:
-        async with httpx.AsyncClient(timeout=20,headers=h()) as c:
-            r=await c.get(f"{BASE}/articles/search",params=p)
-            r.raise_for_status()
-            d=r.json()
-    except httpx.HTTPError as e:
-        raise DevError("DEV API request failed.") from e
-    
-    return {
-        "source":"DEV Community",
-        "query":query,
-        "results":[
-            {k:a.get(k) for k in ("id","title","description","url","published_at","tag_list","reading_time_minutes","positive_reactions_count","user")
-            } for a in d]
-        }
+        payload = response.json()
+    except ValueError:
+        text = response.text.strip()
+        return text[:300] if text else "Unknown error"
 
+    if isinstance(payload, dict):
+        for key in ("error", "message", "detail"):
+            value = payload.get(key)
 
+            if value:
+                return str(value)[:300]
 
-async def get_article(article_id=None,username=None,slug=None):
-    if article_id is None and not(username and slug):
-        raise DevValidationError("Provide article_id or username and slug.")
-    
-    path=f"/articles/{article_id}" if article_id is not None else f"/articles/{username}/{slug}"
-    
-    try:
-        async with httpx.AsyncClient(timeout=20,headers=h()) as c:r=await c.get(BASE+path);r.raise_for_status();a=r.json()
-    except httpx.HTTPError as e:
-        raise DevError("DEV API request failed.") from e
-    
-    return {"source":"DEV Community","id":a.get("id"),"title":a.get("title"),"description":a.get("description"),"url":a.get("url"),"published_at":a.get("published_at"),"tags":a.get("tag_list",[]),"author":a.get("user"),"content_markdown":a.get("body_markdown"),"content_html":a.get("body_html")}
+    return "Unknown error"

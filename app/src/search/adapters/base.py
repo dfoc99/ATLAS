@@ -1,5 +1,4 @@
 """Base adapter interface for source-specific MCP tool invocation."""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -49,11 +48,11 @@ class BaseSearchAdapter(ABC):
 
         # CrewAI / LangChain style
         if hasattr(tool, "run"):
-            return tool.run(arguments)
+            return tool.run(**arguments)
         if hasattr(tool, "invoke"):
-            return tool.invoke(arguments)
+            return tool.invoke(**arguments)
         if callable(tool):
-            return tool(arguments)
+            return tool(**arguments)
         raise RuntimeError(f"Tool {getattr(tool, 'name', tool)} is not callable")
 
     @abstractmethod
