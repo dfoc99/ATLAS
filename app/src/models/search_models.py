@@ -174,15 +174,12 @@ class SearchExecutionReport(BaseModel):
     run_id: str
     executions: list[SearchExecution] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
-
     @property
     def all_results(self) -> list[SearchResult]:
         return [r for e in self.executions for r in e.results]
-
     @property
     def successful_count(self) -> int:
         return sum(1 for e in self.executions if e.status == SearchExecutionStatus.SUCCESS)
-
     @property
     def failed_count(self) -> int:
         return sum(1 for e in self.executions if e.status == SearchExecutionStatus.FAILED)

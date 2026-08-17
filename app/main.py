@@ -110,7 +110,7 @@ async def main() -> None:
         for t in tools:
             ns = t.name.split("_", 1)[0]
             by_namespace.setdefault(ns, []).append(t.name)
-
+        print("by_namespace: ",by_namespace)
         tools_by_name = {t.name: t for t in tools}
         for ns, names in by_namespace.items():
             print(f"\n[{ns}]")

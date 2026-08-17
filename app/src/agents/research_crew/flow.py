@@ -1,31 +1,53 @@
-from typing import Dict, List
+import asyncio
+from typing import Dict
 from pydantic import BaseModel, Field
 from crewai import Agent, LLM
-from crewai.flow.flow import Flow, listen, start, and_
-from crewai_tools import MCPServerAdapter
+from crewai.flow.flow import Flow, listen, start
 from src.config.config import config
+from langfuse import observe
 
-
-TOPIC = "Agentic Frameworks, Agents, LLMs, Generative AI"
 
 # ---------- State ----------
-class ResearchState(BaseModel):
-    topic: str = TOPIC
 
-    # Per-source raw outputs
-    arxiv: str = ""
-    github: str = ""
-    hackernews: str = ""
-    gnews: str = ""
-    dev: str = ""
+class PreviousInput(BaseModel):
+    previous_message: str
 
-    # Downstream
-    analysis: str = ""
-    report: str = ""
+
+class Query(BaseModel):
+    text: str
+    fallbacks: list[str] = Field(default_factory=list)
+
+
+class Plan(BaseModel):
+    queries: list[Query] = Field(default_factory=list)
+    namespaces: list[str] = Field(default_factory=list)
+    budget: dict[str, int] = Field(default_factory=dict)
+
+
+class ToolsRegistry(BaseModel):
+    available_tools: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class SearchResult(BaseModel):
+    namespace: str
+    query: str
+    results: list[dict] = Field(default_factory=list)
+
+    success: bool
+    attempts: int = 1
+    fallback_used: bool = False
+    error: str | None = None
+
+
+class ResearchFlowState(BaseModel):
+    plan: Plan = Field(default_factory=Plan)
+    tools: ToolsRegistry = Field(default_factory=ToolsRegistry)
+    results: list[SearchResult] = Field(default_factory=list)
 
 
 # ---------- Flow ----------
-class MultiSourceResearchFlow(Flow[ResearchState]):
+
+class MultiSourceResearchFlow(Flow[ResearchFlowState]):
 
     llm = LLM(
         model="gpt-5-nano",
@@ -36,189 +58,283 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
 
     def __init__(self, mcp_tools: list):
         super().__init__()
+
         self.mcp_tools = mcp_tools
-        # Pre-group tools by namespace for convenience
         self.tools_by_ns = self._group_tools(mcp_tools)
+
+        self.state.tools = ToolsRegistry(
+            available_tools={
+                namespace: [tool.name for tool in tools]
+                for namespace, tools in self.tools_by_ns.items()
+                if tools
+            }
+        )
 
     def _group_tools(self, tools: list) -> Dict[str, list]:
         groups = {
-            "arxiv": [], "github": [],
-            "hackernews": [], "gnews": [], "dev": []
+            "arxiv": [],
+            "github": [],
+            "hackernews": [],
+            "gnews": [],
+            "dev": [],
         }
-        for t in tools:
-            name = t.name.lower()
-            for ns in groups:
-                if name.startswith(f"{ns}_") or ns in name:
-                    groups[ns].append(t)
+        for tool in tools:
+            name = tool.name.lower()
+            for namespace in groups:
+                if name.startswith(f"{namespace}_") or namespace in name:
+                    groups[namespace].append(tool)
                     break
         return groups
+    
+    def planner(
+        self,
+        previous_messages: PreviousInput,
+        llm: LLM,
+    ) -> Plan:
+        messages = [
+                {
+                    "role": "system",
+                    "content": """
+        You are a research planner.
 
-    def _make_source_agent(self, namespace: str, role: str, focus: str) -> Agent:
-        """Factory for a specialized source agent."""
-        return Agent(
-            role=role,
-            goal=f"Extract the most relevant insights about '{self.state.topic}' from {namespace} sources. Focus: {focus}",
-            backstory=(
-                f"You are a specialist researcher who only uses {namespace} tools. "
-                f"You understand the unique signal of this source and ignore noise."
-            ),
-            tools=self.tools_by_ns.get(namespace, []),
-            llm=self.llm,
-            verbose=True,
-        )
+        Based on the previous research conversation and search results,
+        produce the NEXT search plan.
+        Prefer searches that are likely to reveal new, substantive information
+        rather than more results similar to what is already known.
 
-    # ------------------------------------------------------------------
-    # PARALLEL SOURCE LANES
-    # ------------------------------------------------------------------
+        Rules:
+        1. Only include namespaces that are relevant for the next search.
+        2. Do not repeat namespaces that already returned uninteresting results
+        unless there is a clear reason to retry them.
+        3. If a namespace produced useful results, continue that line of research
+        and refine the query around the useful information.
+        4. Queries must be concrete and directly executable by a search layer.
+        5. Use fallback queries only when they represent sensible alternative
+        formulations of the same search intent.
+        6. Keep the plan minimal. Do not include empty or unnecessary namespaces.
+        7. The SearchLayer will execute the plan deterministically.
+        8. Do not perform searches yourself.
+        9. Prioritize information gain over search volume.
 
+        10. Identify knowledge gaps from the previous results.
+            Before creating new queries, determine what important aspects of the
+            topic remain unclear, weakly supported, or unexplored.
+
+        11. Follow high-value discoveries.
+            When previous results reveal a specific framework, technique, paper,
+            company, implementation, debate, or concept that appears important,
+            investigate that subject directly rather than continuing broad searches.
+
+        12. Prefer specificity over repetition.
+            Move from broad exploration to increasingly specific searches when
+            previous results provide promising leads.
+
+        13. Explore adjacent high-value topics.
+            Search related concepts when they are likely to materially improve
+            understanding of the main topic, even if they were not explicitly
+            mentioned in the original query.
+
+        14. Prioritize authoritative or information-dense sources.
+            Prefer searches likely to produce primary research, technical
+            documentation, implementations, benchmark results, or other sources
+            with high informational value.
+
+        15. Avoid redundant searches.
+            Do not generate a query merely because a namespace is available.
+            Every query must have a clear expected contribution to the research.
+
+        16. Use previous results as evidence for prioritization.
+            Strong findings should influence what to investigate next; weak,
+            repetitive, or irrelevant findings should reduce the priority of
+            that search direction.
+
+        17. Pursue unresolved claims.
+            When a previous result raises an important question, uncertainty,
+            contradiction, or unsupported claim, prioritize a search that can
+            verify, clarify, or deepen it.
+
+        18. Prefer depth when a promising lead exists.
+            If a result appears substantially more valuable than the rest,
+            allocate more of the available budget to investigating that lead
+            rather than starting unrelated searches.
+
+        19. Diversify only when useful.
+            Explore a different namespace or research direction when it has a
+            reasonable chance of uncovering information that the current search
+            path cannot provide.
+
+        20. Optimize for the next best search.
+            Choose the smallest set of queries that is most likely to increase
+            the overall quality and completeness of the res
+        """,
+                },
+                *previous_messages,
+                {
+                    "role": "user",
+                    "content": """
+                        Create the next Plan based only on the relevant information in the
+                        conversation and previous search results.
+
+                        Focus especially on useful findings from previous searches.
+                        Ignore namespaces whose previous results were not interesting unless
+                        those results provide a clear reason to retry them.
+                        """,
+            },
+        ]
+
+        response = llm.call(messages=messages)
+
+        return response
+    
     @start()
-    def arxiv_lane(self):
-        agent = self._make_source_agent(
-            "arxiv",
-            "Academic Research Specialist",
-            "theoretical advances, papers, benchmarks, and novel architectures"
-        )
-        result = agent.kickoff(
-            f"Research the latest academic work on: {self.state.topic}\n"
-            "Prioritize 2024–2026 papers. Summarize key contributions, methods, and open problems."
-        )
-        self.state.arxiv = result.raw
-        return "arxiv_done"
+    @observe(name="plan_research")
+    def research_planner(self) -> Plan:
+        plan = self.planner(previous_messages="",llm=self.llm)
+        print(plan)
+        self.state.plan = plan
 
-    @start()
-    def github_lane(self):
-        agent = self._make_source_agent(
-            "github",
-            "Open Source Intelligence Analyst",
-            "repositories, frameworks, stars, recent commits, and implementation patterns"
-        )
-        result = agent.kickoff(
-            f"Find the most important GitHub activity related to: {self.state.topic}\n"
-            "Focus on popular frameworks, emerging libraries, and notable code patterns."
-        )
-        self.state.github = result.raw
-        return "github_done"
+        return plan
 
-    @start()
-    def hackernews_lane(self):
-        agent = self._make_source_agent(
-            "hackernews",
-            "Tech Trend Scout",
-            "high-signal tech community discussions and emerging narratives"
+    @listen(planner)
+    @observe(name="search_layer")
+    async def search_layer(self) -> list[SearchResult]:
+        plan = self.state.plan
+        tasks = [
+            self._search_namespace(namespace)
+            for namespace in plan.namespaces
+        ]
+        namespace_results = await asyncio.gather(
+            *tasks,
+            return_exceptions=True,
         )
-        result = agent.kickoff(
-            f"Find the strongest Hacker News signal around: {self.state.topic}\n"
-            "Capture recurring themes, controversies, and early trend indicators."
-        )
-        self.state.hackernews = result.raw
-        return "hackernews_done"
+        results = []
 
-    @start()
-    def gnews_lane(self):
-        agent = self._make_source_agent(
-            "gnews",
-            "Industry & Societal Impact Analyst",
-            "business adoption, regulation, economic and societal implications"
-        )
-        result = agent.kickoff(
-            f"Research mainstream and industry news about: {self.state.topic}\n"
-            "Focus on business impact, regulation, funding, and real-world consequences."
-        )
-        self.state.gnews = result.raw
-        return "gnews_done"
+        for namespace, result in zip(plan.namespaces, namespace_results):
+            if isinstance(result, Exception):
+                results.append(
+                    SearchResult(
+                        namespace=namespace,
+                        query="",
+                        success=False,
+                        error=str(result),
+                    )
+                )
+                continue
+            results.extend(result)
 
-    @start()
-    def dev_lane(self):
-        agent = self._make_source_agent(
-            "dev",
-            "Developer Experience Researcher",
-            "documentation, tutorials, tooling, and practical developer resources"
-        )
-        result = agent.kickoff(
-            f"Find the best developer-facing material on: {self.state.topic}\n"
-            "Focus on docs quality, tutorials, and tools that improve DX."
-        )
-        self.state.dev = result.raw
-        return "dev_done"
+        self.state.results = results
+        return results
 
-    # ------------------------------------------------------------------
-    # CONVERGENCE
-    # ------------------------------------------------------------------
+    async def _search_namespace(
+        self,
+        namespace: str,
+    ) -> list[SearchResult]:
 
-    @listen(and_(arxiv_lane, github_lane, hackernews_lane, gnews_lane, dev_lane))
-    def analyze(self):
-        """All lanes finished → synthesize."""
-        analyst = Agent(
-            role="Senior Research Analyst",
-            goal="Synthesize multi-source research into coherent, non-redundant insights",
-            backstory=(
-                "You excel at combining academic, code, community, and industry signals "
-                "into a single clear narrative. You highlight agreements, contradictions, "
-                "and the strongest evidence."
-            ),
-            llm=self.llm,
-            verbose=True,
+        plan = self.state.plan
+
+        tools = self.tools_by_ns.get(namespace, [])
+
+        if not tools:
+            return []
+
+        budget = plan.budget.get(namespace)
+        queries = plan.queries
+
+        if budget is not None:
+            queries = queries[:budget]
+
+        tasks = [
+            self._search_query(
+                namespace=namespace,
+                query=query,
+                tools=tools,
+            )
+            for query in queries
+        ]
+
+        results = await asyncio.gather(
+            *tasks,
+            return_exceptions=True,
         )
 
-        prompt = f"""
-            Topic: {self.state.topic}
+        return [
+            result
+            for result in results
+            if isinstance(result, SearchResult)
+        ]
 
-            === arXiv (academic) ===
-            {self.state.arxiv}
+    async def _search_query(
+        self,
+        namespace: str,
+        query: Query,
+        tools: list,
+    ) -> SearchResult:
 
-            === GitHub (code & implementations) ===
-            {self.state.github}
+        candidates = [query.text, *query.fallbacks]
 
-            === Hacker News (tech community) ===
-            {self.state.hackernews}
+        for index, candidate in enumerate(candidates):
+            try:
+                result = await self._execute_query(
+                    namespace=namespace,
+                    query=candidate,
+                    tools=tools,
+                )
 
-            === Google News (industry & society) ===
-            {self.state.gnews}
+                if result:
+                    return SearchResult(
+                        namespace=namespace,
+                        query=candidate,
+                        results=result,
+                        success=True,
+                        attempts=index + 1,
+                        fallback_used=index > 0,
+                    )
 
-            === Developer resources ===
-            {self.state.dev}
+            except Exception as exc:
+                if index == len(candidates) - 1:
+                    return SearchResult(
+                        namespace=namespace,
+                        query=candidate,
+                        success=False,
+                        attempts=index + 1,
+                        fallback_used=index > 0,
+                        error=str(exc),
+                    )
 
-            Synthesize the above into a structured analysis:
-            1. Key technical advances
-            2. Most important open-source projects / frameworks
-            3. Practitioner pain points & consensus
-            4. Industry / societal implications
-            5. Emerging trends & open questions
-            6. Notable contradictions between sources
-        """
-        result = analyst.kickoff(prompt)
-        self.state.analysis = result.raw
-        return self.state.analysis
-
-    @listen(analyze)
-    def edit(self):
-        editor = Agent(
-            role="Technical Editor & Report Writer",
-            goal="Produce a polished, well-structured final research report",
-            backstory="You turn dense analysis into clear, scannable reports for technical audiences.",
-            llm=self.llm,
-            verbose=True,
+        return SearchResult(
+            namespace=namespace,
+            query=query.text,
+            success=False,
+            attempts=len(candidates),
+            fallback_used=len(candidates) > 1,
         )
 
-        result = editor.kickoff(
-            f"Write a final research report on '{self.state.topic}' based on this analysis:\n\n"
-            f"{self.state.analysis}\n\n"
-            "Use clear headings, bullet points where helpful, and a short executive summary."
-        )
-        self.state.report = result.raw
-        return self.state.report
+    async def _execute_query(
+        self,
+        namespace: str,
+        query: str,
+        tools: list,
+    ) -> list[dict]:
+
+        tool = self._select_tool(namespace, tools)
+
+        # Aqui ligas a chamada concreta ao MCP tool.
+        result = await tool.run(query)
+
+        return result or []
+
+    def _select_tool(self, namespace: str, tools: list):
+        # Pode depois ser substituído pela decisão do Plan,
+        # caso o planner passe a escolher a tool concreta.
+        return tools[0]
+    
+async def main(mcp_tools: list):
+    flow = MultiSourceResearchFlow(mcp_tools=mcp_tools)
+
+    result = await flow.kickoff_async()
+
+    return result
 
 
-# ---------- Runner ----------
-def run_multi_source_research():
-    server_params = {
-        "url": "http://localhost:8000/mcp",
-        "transport": "streamable-http",
-    }
-
-    with MCPServerAdapter(server_params, connect_timeout=60) as mcp_tools:
-        print("Available tools:", [t.name for t in mcp_tools])
-
-        flow = MultiSourceResearchFlow(mcp_tools=list(mcp_tools))
-        result = flow.kickoff()
-        return result
+if __name__ == "__main__":
+    asyncio.run(main(mcp_tools=[]))

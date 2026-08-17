@@ -42,7 +42,7 @@ PLANNER_SYSTEM_HINT = """
     }
 
     Rules:
-    - Prefer 6–18 tasks. Never exceed 25.
+    - Never exceed 25 tasks.
     - Cover multiple source families when the topic benefits from them.
     - Queries must be concrete and searchable (not vague).
     - Use HIGH only for the most critical information needs.

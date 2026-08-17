@@ -51,62 +51,6 @@ if not langfuse.auth_check():
     raise RuntimeError("Langfuse authentication failed")
 
 # ---------------------------------------------------------------------------
-# Email configuration
-# ---------------------------------------------------------------------------
-
-# SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
-# SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-# SMTP_USERNAME = os.getenv("SMTP_USERNAME")
-# SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
-# RESEARCH_EMAIL_TO = os.getenv("RESEARCH_EMAIL_TO")
-
-
-# def send_research_email(
-#     report: str,
-#     topic: Optional[str] = None,
-# ) -> None:
-#     """
-#     Send the final research report by email.
-#     """
-
-#     if not SMTP_USERNAME:
-#         raise RuntimeError("SMTP_USERNAME is not configured")
-
-#     if not SMTP_PASSWORD:
-#         raise RuntimeError("SMTP_PASSWORD is not configured")
-
-#     if not RESEARCH_EMAIL_TO:
-#         raise RuntimeError("RESEARCH_EMAIL_TO is not configured")
-
-#     subject = (
-#         f"Research Report: {topic}"
-#         if topic
-#         else "Research Report"
-#     )
-
-#     message = EmailMessage()
-#     message["From"] = SMTP_USERNAME
-#     message["To"] = RESEARCH_EMAIL_TO
-#     message["Subject"] = subject
-
-#     message.set_content(report)
-
-#     logger.info(
-#         "Sending research report to %s",
-#         RESEARCH_EMAIL_TO,
-#     )
-
-#     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=60) as smtp:
-#         smtp.ehlo()
-#         smtp.starttls()
-#         smtp.ehlo()
-#         smtp.login(SMTP_USERNAME, SMTP_PASSWORD)
-#         smtp.send_message(message)
-
-#     logger.info("Research report email sent successfully")
-
-
-# ---------------------------------------------------------------------------
 # Research flow
 # ---------------------------------------------------------------------------
 

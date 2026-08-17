@@ -55,11 +55,6 @@ class MCPSearchExecutor:
         self.config = config or SearchExecutionConfig()
         self._adapters: dict[str, BaseSearchAdapter] = {}
         self._build_adapters()
-        print(50*"#")
-        print("Tools Registry: \n\n",self.tool_registry)
-        print("Adapters: \n\n",self._adapters['arxiv'])
-        print(50*"#")
-        sys.exit(0)
     
     def _build_adapters(self) -> None:
         registry = self.tool_registry
@@ -138,6 +133,8 @@ class MCPSearchExecutor:
                         )
                     )
 
+        import sys
+        sys.exit(0)
         return SearchExecutionReport(run_id=run_id, executions=executions)
 
     def execute_request(self, request: SearchRequest) -> SearchExecution:
