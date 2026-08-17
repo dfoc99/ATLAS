@@ -35,6 +35,7 @@ from src.retrieval.processor import RetrievalProcessor
 from src.search.executor import MCPSearchExecutor
 from src.search.validator import validate_plan
 from src.config.config import config
+from langfuse import observe
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # ------------------------------------------------------------------
 
     @start()
+    @observe(name="plan_research")
     def plan_research(self):
         """Planner Agent designs the ResearchPlan. No MCP tools."""
         if not self.state.run_id:
@@ -101,6 +103,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # ------------------------------------------------------------------
 
     @listen(plan_research)
+    @observe(name="execute_searches")
     def execute_searches(self):
         """Convert ResearchPlan → SearchExecutionReport via MCP adapters."""
         assert self.state.research_plan is not None
@@ -123,6 +126,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # ------------------------------------------------------------------
 
     @listen(execute_searches)
+    @observe(name="process_retrieval")
     def process_retrieval(self):
         """Flatten, dedup, rank → retrieval_results."""
         assert self.state.search_report is not None
@@ -141,6 +145,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # ------------------------------------------------------------------
 
     @listen(process_retrieval)
+    @observe(name="analyze")
     def analyze(self):
         """Analyst Agent synthesizes structured evidence into insights."""
         analyst = Agent(
@@ -193,6 +198,7 @@ class MultiSourceResearchFlow(Flow[ResearchState]):
     # ------------------------------------------------------------------
 
     @listen(analyze)
+    @observe(name="edit")
     def edit(self):
         """Editor Agent produces the polished final report."""
         editor = Agent(

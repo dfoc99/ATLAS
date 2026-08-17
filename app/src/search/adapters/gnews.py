@@ -16,7 +16,14 @@ class GoogleNewsSearchAdapter(BaseSearchAdapter):
     """
 
     family = "gnews"
-
+    def __init__(
+        self,
+        search_tool: Any,
+        top_headlines_tool:Any
+    ):
+        self.search_tool = search_tool
+        self.top_headlines_tool = top_headlines_tool
+        
     def search(self, request: SearchRequest) -> list[SearchResult]:
         tool = self._find_tool(
             "gnews",
@@ -40,7 +47,7 @@ class GoogleNewsSearchAdapter(BaseSearchAdapter):
         if request.published_before:
             args["to"] = _format_gnews_datetime(request.published_before)
 
-        raw = self._invoke_tool(tool, args)
+        raw = self._invoke_tool(tool, {"params": args})
 
         return self._normalize(raw, request)
 

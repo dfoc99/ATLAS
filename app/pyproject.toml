@@ -8,5 +8,6 @@ dependencies = [
     "crewai-tools[mcp]>=1.15.16",
     "fastmcp>=3.4.7",
     "langfuse>=4.14.4",
+    "openinference-instrumentation-crewai>=1.1.12",
     "opentelemetry-sdk>=1.42.1",
 ]

@@ -26,37 +26,72 @@ from src.models.search_models import (
     SearchResult,
     SearchTask,
 )
+
+
+from src.search.adapters import (
+    ArxivSearchAdapter,
+    DevSearchAdapter,
+    GithubSearchAdapter,
+    GoogleNewsSearchAdapter,
+    HackerNewsSearchAdapter
+)
+
 from src.search.adapters import SOURCE_ADAPTERS, BaseSearchAdapter
 from src.search.dedup import technical_deduplicate
 from src.search.freshness import parse_freshness_window
-
+from src.search.tool_registry import ToolRegistry
 logger = logging.getLogger(__name__)
 
+import sys
 
 class MCPSearchExecutor:
-    """
-    The Search layer.
-
-    Agent decides *what* to retrieve (ResearchPlan).
-    This class decides *how* to retrieve it.
-    """
-
     def __init__(
         self,
         tools: list[Any],
         config: Optional[SearchExecutionConfig] = None,
     ):
         self.tools = tools
+        self.tool_registry = ToolRegistry(tools)
         self.config = config or SearchExecutionConfig()
         self._adapters: dict[str, BaseSearchAdapter] = {}
         self._build_adapters()
-
+        print(50*"#")
+        print("Tools Registry: \n\n",self.tool_registry)
+        print("Adapters: \n\n",self._adapters['arxiv'])
+        print(50*"#")
+        sys.exit(0)
+    
     def _build_adapters(self) -> None:
-        for family, adapter_cls in SOURCE_ADAPTERS.items():
-            try:
-                self._adapters[family] = adapter_cls(self.tools)
-            except Exception as exc:
-                logger.warning("Failed to init adapter %s: %s", family, exc)
+        registry = self.tool_registry
+
+        self._adapters["arxiv"] = ArxivSearchAdapter(
+            search_tool=registry.get("arxiv_search_arxiv"),
+        )
+
+        self._adapters["dev"] = DevSearchAdapter(
+            search_tool=registry.get("dev_search_dev_articles"),
+            get_article_tool=registry.get("dev_get_dev_article"),
+        )
+
+        self._adapters["github"] = GithubSearchAdapter(
+            search_tool=registry.get("github_search_github_repositories"),
+            get_file_tool=registry.get("github_get_github_file"),
+        )
+
+        self._adapters["gnews"] = GoogleNewsSearchAdapter(
+            search_tool=registry.get("gnews_search_news"),
+            top_headlines_tool=registry.get("gnews_top_headlines"),
+        )
+
+        self._adapters["hackernews"] = HackerNewsSearchAdapter(
+            search_tool=registry.get("hackernews_search_hackernews"),
+            get_stories_tool=registry.get(
+                "hackernews_get_hackernews_stories"
+            ),
+            get_item_tool=registry.get(
+                "hackernews_get_hackernews_item"
+            ),
+        )
 
     # ------------------------------------------------------------------
     # Public API
@@ -68,7 +103,11 @@ class MCPSearchExecutor:
         tasks = plan.search_tasks
 
         # Sort by priority for nicer observability (execution still parallel)
-        priority_order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
+        priority_order = {
+            "HIGH": 0,
+            "MEDIUM": 1,
+            "LOW": 2
+        }
         tasks = sorted(tasks, key=lambda t: priority_order.get(t.priority, 9))
 
         executions: list[SearchExecution] = []

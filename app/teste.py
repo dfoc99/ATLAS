@@ -26,7 +26,9 @@ from langfuse import get_client, observe
 from src.config.config import config
 from src.agents.research_crew.crew import MultiSourceResearchFlow
 from src.models.search_models import SearchExecutionConfig
+from openinference.instrumentation.crewai import CrewAIInstrumentor
 
+CrewAIInstrumentor().instrument()
 
 logging.basicConfig(
     level=logging.INFO,

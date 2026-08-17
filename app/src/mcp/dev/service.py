@@ -56,7 +56,7 @@ async def search(
         raise
 
     articles = _extract_articles(payload)
-
+    print("Number of Articles: \n", len(articles))
     if top is not None:
         articles = articles[:top]
 

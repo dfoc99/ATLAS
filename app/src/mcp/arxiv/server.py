@@ -338,6 +338,7 @@ def search_arxiv(input: ArxivSearchInput) -> list[dict[str, Any]]:
         ]
 
     entries = root.findall("atom:entry", NS)
+    print("Number of Entries: \n", len(entries))
 
     if not entries:
         return []

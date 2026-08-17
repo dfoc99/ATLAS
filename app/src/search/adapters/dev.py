@@ -12,7 +12,14 @@ class DevSearchAdapter(BaseSearchAdapter):
     """Search adapter for DEV Community / Forem developer resources."""
 
     family = "dev"
-
+    def __init__(
+        self,
+        search_tool: Any,
+        get_article_tool: Any,
+    ):
+        self.search_tool = search_tool
+        self.get_article_tool = get_article_tool
+        
     def search(self, request: SearchRequest) -> list[SearchResult]:
         tool = self._find_tool(
             "search_dev_articles",

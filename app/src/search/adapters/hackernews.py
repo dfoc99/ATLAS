@@ -12,6 +12,15 @@ from .base import BaseSearchAdapter
 
 class HackerNewsSearchAdapter(BaseSearchAdapter):
     family = "hackernews"
+    def __init__(
+        self, 
+        search_tool: Any,
+        get_stories_tool: Any,
+        get_item_tool: Any
+    ):
+        self.search_tool = search_tool
+        self.get_stories_tool = get_stories_tool
+        self.get_item_tool = get_item_tool
 
     def search(self, request: SearchRequest) -> list[SearchResult]:
         tool = self._find_tool(

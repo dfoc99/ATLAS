@@ -12,7 +12,14 @@ from .base import BaseSearchAdapter
 
 class GithubSearchAdapter(BaseSearchAdapter):
     family = "github"
-
+    def __init__(
+        self,
+        search_tool: Any,
+        get_file_tool: Any
+    ):
+        self.search_tool = search_tool
+        self.get_file_tool = get_file_tool
+        
     def search(self, request: SearchRequest) -> list[SearchResult]:
         tool = self._find_tool(
             "github",

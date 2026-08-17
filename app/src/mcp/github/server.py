@@ -57,6 +57,9 @@ async def github_search_route(request: Request):
             per_page=per_page,
             page=page,
         )
+        
+        print("Number of Results: \n", len(result))
+
 
         return JSONResponse(result)
 

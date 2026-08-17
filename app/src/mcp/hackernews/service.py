@@ -39,6 +39,7 @@ async def _get(
                 params=params,
             )
             response.raise_for_status()
+            print("Number of Articles: \n", len(response.json()))
             return response.json()
 
     except httpx.HTTPError as exc:

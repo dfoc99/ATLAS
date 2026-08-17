@@ -12,6 +12,8 @@ from .base import BaseSearchAdapter
 
 class ArxivSearchAdapter(BaseSearchAdapter):
     family = "arxiv"
+    def __init__(self, search_tool: Any):
+        self.search_tool = search_tool
 
     def search(self, request: SearchRequest) -> list[SearchResult]:
         tool = self._find_tool(
@@ -33,10 +35,10 @@ class ArxivSearchAdapter(BaseSearchAdapter):
         }
 
         if request.published_after:
-            input_args["published_after"] = request.published_after.isoformat()
+            input_args["published_after"] = request.published_after.date().isoformat()
 
         if request.published_before:
-            input_args["published_before"] = request.published_before.isoformat()
+            input_args["published_before"] = request.published_before.date().isoformat()
 
         # search_arxiv(input: ArxivSearchInput)
         raw = self._invoke_tool(
