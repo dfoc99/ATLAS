@@ -134,10 +134,6 @@ async def main() -> None:
             try:
                 result = await client.call_tool(tool_name, args)
                 print("status: SUCCESS")
-                # print("raw content:")
-                # for block in result.content:
-                #     text = getattr(block, "text", None)
-                #     print(text if text is not None else repr(block))
             except Exception as exc:
                 print("status: FAILED")
                 print(f"error: {exc!r}")
