@@ -1,20 +1,22 @@
 .venv
 *.pyc
-__pycache__/
-
-basics-qa-python
-
-.env
-/output
-!config.json# Python-generated files
-__pycache__/
 *.py[oc]
+__pycache__/
 build/
 dist/
 wheels/
 *.egg-info
 
+# Files
+*.json
+
+# Folders
+basics-qa-python
+*./output
 *./data
+
 # Virtual environments
-.venv
 *.env
+
+# Exceptions
+!config.json # Python-generated files
