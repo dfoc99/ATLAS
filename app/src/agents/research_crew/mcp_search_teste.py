@@ -337,20 +337,18 @@ class MCPExecutor:
             json.dump(self.results, f, indent=4, default=str)
             
     async def execute_search_for_all_tools(self, plan_results: ListPlans):
-        async with self.client:
-            for plan in plan_results.plans:
-                print("Plan:\n", plan)
-                tool_result = await self.client.call_tool(
-                    plan.tool_name,
-                    plan.parameters,
-                )
-                self.results.append({
-                    "tool_name": serialize(plan.tool_name),
-                    "result": serialize(tool_result),
-                })
-                self.save_result(tool_name=plan.tool_name)
-                print("Result:\n", tool_result)
-
+        for plan in plan_results.plans:
+            print("Plan:\n", plan)
+            tool_result = await self.client.call_tool(
+                plan.tool_name,
+                plan.parameters,
+            )
+            self.results.append({
+                "tool_name": serialize(plan.tool_name),
+                "result": serialize(tool_result),
+            })
+            self.save_result(tool_name=plan.tool_name)
+            print("Result:\n", tool_result)
 
         
 
@@ -891,44 +889,24 @@ async def run_space(
     return await flow.kickoff_async()
 
 
-def run_space_sync(
-    space: str,
-    tools: list[Tool],
-):
-    return asyncio.run(
-        run_space(space, tools)
-    )
-
-
-def run_spaces(
+async def run_spaces(
     tools_spaces: dict[str, list[Tool]],
 ):
     results = {}
 
-    with ThreadPoolExecutor(
-        max_workers=len(tools_spaces)
-    ) as executor:
+    for space, tools in tools_spaces.items():
+        if not tools:
+            continue
 
-        futures = {
-            executor.submit(
-                run_space_sync,
+        try:
+            results[space] = await run_space(
                 space,
                 tools,
-            ): space
-            for space, tools in tools_spaces.items()
-            if tools
-        }
-
-        for future in as_completed(futures):
-            space = futures[future]
-
-            try:
-                results[space] = future.result()
-
-            except Exception as exc:
-                results[space] = {
-                    "error": str(exc)
-                }
+            )
+        except Exception as exc:
+            results[space] = {
+                "error": str(exc)
+            }
 
     return results
 
@@ -939,7 +917,6 @@ def run_spaces(
 from pprint import pprint
 
 async def main():
-
     async with mcp_client:
         tools = await mcp_client.list_tools()
 
@@ -964,19 +941,10 @@ async def main():
             for space in mapping
         }
 
-        print("Tool schemas:\n")
-        for space, space_tools in tools_spaces.items():
-            print(f"=== {space} ===")
-            for tool in space_tools:
-                print(f"\nTool: {tool.name}")
-                print(f"Description: {tool.description}")
-                print("Schema:")
-                pprint(tool.tool_schema, sort_dicts=False)
-                print()
-
-        results = run_spaces(tools_spaces)
+        results = await run_spaces(tools_spaces)
 
         print("Results:\n\n", results)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
