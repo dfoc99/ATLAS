@@ -1,4 +1,7 @@
 {
+    "SEARCH":{
+        "OUTPUT": "knowledge"
+    },
     "MCP":
         {
             "DEV":

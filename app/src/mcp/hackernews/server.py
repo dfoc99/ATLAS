@@ -45,7 +45,7 @@ async def search_hackernews(
 async def get_hackernews_stories(
     kind: str = "new",
     limit: int = 10,
-) -> list:
+) -> dict:
     """Get new, top, best, Ask HN, or Show HN stories."""
     return await stories(kind, limit)
 
