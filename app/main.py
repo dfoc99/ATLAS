@@ -1,154 +1,123 @@
-"""
-Simple test flow for the Research Content MCP server.
 
-What this does, step by step:
-1. Connects a FastMCP client to the running server (http transport).
-2. Lists every tool actually exposed, grouped by namespace
-   (arxiv_*, dev_*, github_*, hackernews_*, gnews_*).
-3. Picks one tool per namespace and calls it with a minimal, realistic
-   argument set.
-4. Prints the RAW result for each call explicitly — tool name, args sent,
-   success/failure, and the full content returned. Nothing is summarized
-   or truncated, so you can see exactly what the server hands back.
-
-Run:
-    # terminal 1
-    python your_server_file.py          # starts http server (default :8000)
-
-    # terminal 2
-    pip install fastmcp
-    python test_mcp_flow.py
-"""
-
+# # ---------------------------------------
+# # Async Execution
+# # ---------------------------------------
 import asyncio
+from pprint import pprint
+from src.agents.research_crew.flow import MultiSourceResearchFlow
+from src.models.state_models import Tool
+import logging
+from src.logger import setup_logger
 from fastmcp import Client
 
-SERVER_URL = "http://localhost:8000/mcp"
+setup_logger(default_level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
-QUERY_HINT = "python async"  # used for any string field that looks like a search term
+# ---------------------------------------
+# MCP Client
+# ---------------------------------------
 
+mcp_client = Client("http://127.0.0.1:8000/mcp")
 
-def build_args_from_schema(schema: dict, root: dict | None = None) -> dict:
-    """Best-effort: construct a valid call payload from a tool's JSON schema.
+async def run_space(
+        space: str,
+        tools: list[Tool],
+    )-> tuple[str,dict]:
+    
+    flow = MultiSourceResearchFlow(
+        space=space,
+        mcp_tools=tools,
+    )
+    try:
+        result = await flow.kickoff_async()
+        return space, result
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        raise
+        # return space, {"error": str(exc)}
 
-    Recurses into nested object properties (handles the `input`/`params`
-    wrapper pattern), resolves local $refs against $defs, and fills
-    required fields with sane placeholder values based on their JSON
-    type / name / enum.
-    """
-    if root is None:
-        root = schema
-
-    if "$ref" in schema:
-        ref_name = schema["$ref"].rsplit("/", 1)[-1]
-        schema = root.get("$defs", {}).get(ref_name, {})
-
-    if not schema or schema.get("type") != "object":
-        return {}
-
-    props = schema.get("properties", {})
-    required = schema.get("required", list(props.keys()))
-    args = {}
-
-    for name in required:
-        spec = props.get(name, {})
-        if "$ref" in spec:
-            ref_name = spec["$ref"].rsplit("/", 1)[-1]
-            spec = root.get("$defs", {}).get(ref_name, spec)
-        spec_type = spec.get("type")
-
-        if "enum" in spec:
-            args[name] = spec["enum"][0]
-        elif spec_type == "object":
-            args[name] = build_args_from_schema(spec, root)
-        elif spec_type == "integer":
-            args[name] = 3
-        elif spec_type == "boolean":
-            args[name] = True
-        elif spec_type == "array":
-            args[name] = []
-        else:  # string or unspecified
-            if any(k in name.lower() for k in ("query", "search", "q", "term")):
-                args[name] = QUERY_HINT
-            elif "id" in name.lower():
-                args[name] = "1"
-            else:
-                args[name] = "test"
-
-    return args
+async def run_spaces(tools_spaces: dict[str,list[Tool]])-> dict:
+    
+    tasks = [
+        run_space(space,tools)
+        for space, tools in tools_spaces.items()
+        if tools
+    ]
+    results = await asyncio.gather(*tasks)
+    return dict(results)
 
 
-# Manual overrides for tools whose validation logic can't be inferred from
-# the JSON schema alone (mutually-exclusive fields, enum-typed via $ref
-# the resolver above already handles, semantic constraints, etc).
-ARG_OVERRIDES = {
-    "dev_get_dev_article": {"username": "ben"},
-    "github_get_github_file": {
-        "owner": "anthropics",
-        "repo": "anthropic-sdk-python",
-        "path": "README.md",
-    },
-    "hackernews_get_hackernews_stories": {"kind": "top", "limit": 3},
-    # NOTE: hackernews_get_hackernews_stories currently fails server-side —
-    # the tool's returned structured content doesn't match its declared
-    # output schema (RuntimeError: "Invalid structured content returned by
-    # tool..."). This is a bug in src/mcp/hackernews/server.py, not
-    # something fixable from the client. Fix the tool's return shape or
-    # its output_schema, then re-run.
-}
+# ---------------------------------------
+# Main
+# ---------------------------------------
+
+async def main():
+    async with mcp_client:
+        tools = await mcp_client.list_tools()
+
+        mapping = [
+            "github",
+            "arxiv",
+            "dev",
+            "hackernews",
+            "gnews",
+        ]
+        tools_spaces = {
+            space: [
+                Tool(
+                    name=tool.name,
+                    description=tool.description or "",
+                    tool_schema=tool.inputSchema,
+                )
+                for tool in tools
+                if space in tool.name.lower()
+            ]
+            for space in mapping
+        }
+    results = await run_spaces(tools_spaces)
+    logger.info("Results:\n\n", results)
+
+# def main():
+#     folder = Path("./knowledge")
+#     for file in folder.iterdir():
+#         print(file)
+#         file = json.loads(Path(file).read_text())
+#         print(f"loaded {len(file)} raw results")
+        # deduped = dedupe(file)
+        # print(f"after dedupe: {len(deduped)} ({len(file) - len(deduped)} version-duplicates removed)")
+        
+    # deduped = dedupe(papers)
+    # print(f"after dedupe: {len(deduped)} ({len(papers) - len(deduped)} version-duplicates removed)")
 
 
-async def main() -> None:
-    print(f"Connecting to {SERVER_URL} ...")
-    async with Client(SERVER_URL) as client:
+import re
+import os
+import sys
+import json
+from pathlib import Path
 
-        # --- Step 1: discover tools -------------------------------------
-        tools = await client.list_tools()
-        print(f"\n=== {len(tools)} tools discovered ===")
-
-        by_namespace: dict[str, list[str]] = {}
-        for t in tools:
-            ns = t.name.split("_", 1)[0]
-            by_namespace.setdefault(ns, []).append(t.name)
-        print("by_namespace: ",by_namespace)
-        tools_by_name = {t.name: t for t in tools}
-        for ns, names in by_namespace.items():
-            print(f"\n[{ns}]")
-            for n in names:
-                print(f"  - {n}")
-
-        # --- Step 2: dump input schema for every tool (ground truth) -----
-        print("\n=== Input schemas ===")
-        for t in tools:
-            print(f"\n--- {t.name} ---")
-            print(t.inputSchema)
-
-        # --- Step 3: call EVERY discovered tool, print explicit result ---
-        print("\n=== Tool call results ===")
-        for t in tools:
-            tool_name = t.name
-            args = ARG_OVERRIDES.get(tool_name) or build_args_from_schema(t.inputSchema)
-
-            print(f"\n--- {tool_name} ---")
-            print(f"args sent (auto-built from schema): {args}")
-            try:
-                result = await client.call_tool(tool_name, args)
-                print("status: SUCCESS")
-            except Exception as exc:
-                print("status: FAILED")
-                print(f"error: {exc!r}")
-
-        # --- Step 4: health check (plain HTTP, not MCP) -------------------
-        print("\n=== /health check ===")
-        import httpx
-        health_url = SERVER_URL.replace("/mcp", "/health")
-        try:
-            resp = httpx.get(health_url, timeout=5)
-            print(f"status_code: {resp.status_code}")
-            # print(f"body: {resp.json()}")
-        except Exception as exc:
-            print(f"health check failed: {exc!r}")
+def _base_id(_id: str) -> str:
+    """Strip the version suffix: '2605.23989v2' -> '2605.23989'."""
+    return re.sub(r"v\d+$", "", _id)
+ 
+ 
+def dedupe(papers: list[dict]) -> list[dict]:
+    """Keep one record per arXiv base id. Prefer the highest version number
+    (later versions are the ones the authors want you to cite/read)."""
+    best: dict[str, dict] = {}
+    for p in papers:
+        base = _base_id(p["_id"])
+        version = int(re.search(r"v(\d+)$", p["_id"]).group(1)) if re.search(r"v(\d+)$", p["_id"]) else 1
+        if base not in best or version > best[base]["_version"]:
+            p = {**p, "_version": version}
+            best[base] = p
+    out = list(best.values())
+    for p in out:
+        p.pop("_version", None)
+    return out
 
 
 if __name__ == "__main__":
+    # main()
     asyncio.run(main())

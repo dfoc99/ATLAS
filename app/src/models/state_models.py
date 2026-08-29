@@ -1,31 +1,95 @@
 """Flow state for the multi-source research pipeline."""
 
 from __future__ import annotations
-
-from typing import Optional
-
+from typing import Any
 from pydantic import BaseModel, Field
-
-from src.models.search_models import ResearchPlan, SearchExecutionReport, SearchResult
 
 TOPIC = "Agentic Frameworks, Agents, LLMs, Generative AI"
 
 
-class ResearchState(BaseModel):
-    topic: str = TOPIC
+class ResearchInstructions(BaseModel):
+    focus: list[str] = Field(default_factory=list)
+    constraints: list[str] = Field(default_factory=list)
+    priorities: list[str] = Field(default_factory=list)
+    excluded_topics: list[str] = Field(default_factory=list)
 
-    # Planning
-    research_plan: Optional[ResearchPlan] = None
+    def to_prompt(self) -> str:
+        sections = []
 
-    # Deterministic search layer
-    search_report: Optional[SearchExecutionReport] = None
+        if self.focus:
+            sections.append(
+                "Additional research focus:\n"
+                + "\n".join(f"- {x}" for x in self.focus)
+            )
 
-    # Retrieval processing output
-    retrieval_results: list[SearchResult] = Field(default_factory=list)
+        if self.constraints:
+            sections.append(
+                "Additional constraints:\n"
+                + "\n".join(f"- {x}" for x in self.constraints)
+            )
 
-    # Downstream agent outputs
-    analysis: str = ""
-    report: str = ""
+        if self.priorities:
+            sections.append(
+                "Additional priorities:\n"
+                + "\n".join(f"- {x}" for x in self.priorities)
+            )
 
-    # Observability
-    run_id: str = ""
+        if self.excluded_topics:
+            sections.append(
+                "Topics to avoid:\n"
+                + "\n".join(f"- {x}" for x in self.excluded_topics)
+            )
+
+        return "\n\n".join(sections)
+
+
+class PreviousInput(BaseModel):
+    previous_message: str = ""
+
+    def to_prompt(self) -> str:
+        return self.previous_message
+
+
+class Plan(BaseModel):
+    tool_name: str = Field(default_factory=str)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class ListPlans(BaseModel):
+    plans: list[Plan] = Field(default_factory=list)
+
+
+class Tool(BaseModel):
+    name: str
+    description: str
+    tool_schema: dict[str, Any]
+
+
+class ToolsList(BaseModel):
+    tools_list: list[Tool] = Field(default_factory=list)
+    def __len__(self) -> int:
+        return len(self.tools_list)
+
+class SearchResult(BaseModel):
+    namespace: str
+    query: str
+    results: list[dict] = Field(default_factory=list)
+
+    success: bool
+    attempts: int = 1
+    fallback_used: bool = False
+    error: str | None = None
+
+
+class Feedback(BaseModel):
+    feedback: str = ""
+
+
+class ResearchFlowState(BaseModel):
+    research_instructions: ResearchInstructions = Field(
+        default_factory=ResearchInstructions
+    )
+    list_plans: ListPlans = Field(default_factory=ListPlans)
+    tools: ToolsList = Field(default_factory=ToolsList)
+    results: list[SearchResult] = Field(default_factory=list)
+    feedback: Feedback = Field(default_factory=Feedback)

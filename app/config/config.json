@@ -40,7 +40,7 @@
                     "API_KEY_ENV": "GNEWS_API_KEY"
                 }
         },
-
+    "PROMPTS_PATH":"src/agents/research_crew/config/prompts.yaml",
     "SEARCH_PARAMETERS":
         {
             "MAX_SEARCH_TASKS": 30,
