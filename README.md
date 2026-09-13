@@ -1,4 +1,5 @@
 set PYTHONPATH=%CD%
 uv run src\mcp\server.py
 
-uv run src\agents\research_crew\mcp_search_teste.py
+uv run main.py
+uv run uvicorn src.api.main:app --reload --port 8787

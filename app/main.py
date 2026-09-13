@@ -74,15 +74,33 @@ async def main():
         tools = await mcp_client.list_tools()
 
         mapping = [
-            "arxiv",
+            # "arxiv",
             # "github",
             # "dev",
             # "hackernews",
             # "gnews",
-            "openalex"
+            # "openalex",
+            "scholar"
         ]
 
         research_instructions = {
+            "scholar":ResearchInstructions(
+                            focus=[
+                                "Agentic AI",
+                                "LLMs",
+                                "AI agents",
+                                "LLM reasoning",
+                                "Tool use in AI",
+                            ],
+                            constraints=[
+                                "Focus on recent research",
+                            ],
+                            priorities=[
+                                "Prefer primary research",
+                                "Prefer highly relevant papers",
+                            ],
+                            excluded_topics=[],
+                        ),
             "openalex":ResearchInstructions(
                 focus=[
                     "Agentic AI",

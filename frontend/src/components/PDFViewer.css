@@ -1,0 +1,124 @@
+.pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.pdf-viewer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel-raised);
+  padding: 11px 16px;
+}
+
+.pdf-viewer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pdf-viewer-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-icon {
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: var(--brass);
+  color: var(--ink);
+  padding: 4px 6px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pdf-close {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--paper-dim);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.pdf-close:hover { color: var(--brick); }
+
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--panel);
+  padding: 8px 16px;
+}
+
+.pdf-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pdf-toolbar button {
+  min-width: 32px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--paper);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.pdf-toolbar button:hover:not(:disabled) {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.pdf-toolbar button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pdf-zoom-level {
+  min-width: 42px;
+  color: var(--brass);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: center;
+}
+
+.open-external {
+  color: var(--teal);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.open-external:hover { text-decoration: underline; }
+
+.pdf-document-area {
+  flex: 1;
+  min-height: 0;
+  background: #101419;
+  padding: 10px;
+}
+
+.pdf-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+}

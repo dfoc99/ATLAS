@@ -21,4 +21,4 @@ basics-qa-python
 *.env
 
 # Exceptions
-!config.json # Python-generated files
+!config.json

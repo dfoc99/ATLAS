@@ -2,14 +2,15 @@
   display: flex;
   flex: 1;
   min-width: 0;
+  min-height: 0;
 }
 
 .folder-rail {
-  width: 240px;
+  width: 248px;
   flex-shrink: 0;
   border-right: 1px solid var(--rule);
   background: var(--panel);
-  padding: 20px 0;
+  padding: 22px 0;
   overflow-y: auto;
 }
 
@@ -21,19 +22,22 @@
 }
 
 .folder-rail-head h2 {
-  font-family: var(--serif);
-  font-size: 16px;
-  font-weight: 600;
   margin: 0;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .btn-upload {
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
   border: 1px solid var(--brass-dim);
-  color: var(--brass);
   border-radius: 3px;
+  background: transparent;
+  color: var(--brass);
   padding: 5px 10px;
   font-size: 12px;
+  cursor: pointer;
 }
 
 .btn-upload:hover { background: var(--brass-dim); color: var(--ink); }
@@ -47,58 +51,81 @@
 .folder-tab {
   width: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  background: transparent;
+  justify-content: space-between;
   border: none;
   border-left: 3px solid transparent;
-  padding: 10px 16px;
+  background: transparent;
   color: var(--paper-dim);
+  padding: 10px 16px;
   font-size: 13.5px;
+  text-align: left;
 }
 
 .folder-tab:hover { background: var(--panel-raised); color: var(--paper); }
+
 .folder-tab.is-active {
-  background: var(--panel-raised);
   border-left-color: var(--brass);
+  background: var(--panel-raised);
   color: var(--paper);
 }
 
 .folder-tab-count {
+  color: var(--paper-dim);
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--paper-dim);
+}
+
+.pdf-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ink);
 }
 
 .doc-list {
-  flex: 1;
+  flex: 0 1 38%;
   min-width: 0;
-  padding: 24px 32px;
+  min-height: 220px;
+  border-bottom: 1px solid var(--rule);
+  padding: 26px 32px 22px;
   overflow-y: auto;
 }
 
 .doc-list-heading {
+  margin: 0 0 16px;
   font-family: var(--serif);
   font-size: 20px;
   font-weight: 600;
-  margin: 0 0 16px;
 }
 
 .doc-list ul {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
+  margin: 0;
+  padding: 0;
 }
 
 .doc-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 0;
+  gap: 20px;
   border-bottom: 1px solid var(--rule);
+  padding: 12px 0;
+  transition: background 120ms ease, padding 120ms ease;
+}
+
+.doc-row.is-selected {
+  margin: 0 -12px;
+  border-left: 2px solid var(--teal);
+  background: var(--panel-raised);
+  padding-right: 12px;
+  padding-left: 12px;
 }
 
 .doc-info {
@@ -109,34 +136,95 @@
 }
 
 .doc-name {
-  font-size: 14px;
-  color: var(--paper);
-  text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: block;
   max-width: 60ch;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .doc-name:hover { color: var(--teal); text-decoration: underline; }
 
 .doc-meta {
+  color: var(--paper-dim);
   font-family: var(--mono);
   font-size: 11px;
-  color: var(--paper-dim);
 }
 
 .doc-delete {
-  background: transparent;
+  flex-shrink: 0;
   border: 1px solid var(--rule);
-  color: var(--paper-dim);
   border-radius: 3px;
+  background: transparent;
+  color: var(--paper-dim);
   padding: 4px 10px;
   font-size: 11.5px;
-  flex-shrink: 0;
 }
 
 .doc-delete:hover { border-color: var(--brick); color: var(--brick); }
 
+.pdf-viewer-container {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 280px;
+}
+
+.pdf-empty-state {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  color: var(--paper-dim);
+  padding: 32px;
+  text-align: center;
+}
+
+.pdf-empty-state h3 {
+  margin: 0 0 5px;
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+.pdf-empty-state p { margin: 0; }
+
+.pdf-list-empty { color: var(--paper-dim); }
+
 .muted { color: var(--paper-dim); font-size: 13px; padding: 0 16px; }
 .error { color: var(--brick); font-size: 12px; padding: 0 16px 8px; }
+
+@media (max-width: 760px) {
+  .pdfs-tab { flex-direction: column; }
+
+  .folder-rail {
+    width: 100%;
+    max-height: 190px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 14px 0 10px;
+  }
+
+  .folder-rail ul {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .folder-rail li { min-width: 170px; }
+
+  .folder-tab { padding-top: 8px; padding-bottom: 8px; }
+
+  .doc-list { flex-basis: 42%; padding: 20px 18px 16px; }
+  .doc-list-heading { font-size: 18px; }
+  .doc-row { align-items: flex-start; padding: 11px 0; }
+  .doc-delete { padding: 4px 7px; }
+}
