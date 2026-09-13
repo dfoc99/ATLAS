@@ -3912,3 +3912,18 @@ tool_name='openalex_query_works' parameters={'filters': 'type:article', 'from_pu
 2026-09-13 04:27:56 | WARNING  | __main__:save_openalex_pdf_locally:92 - No PDF resolved for W7169657160 (doi=https://doi.org/10.5281/zenodo.17584362)
 2026-09-13 04:27:56 | INFO     | __main__:save_openalex_pdf_locally:102 - Saved 3 article(s); 2 unresolved
 2026-09-13 04:27:56 | INFO     | __main__:execution_all:31 - Pipeline concluída para: 'openalex_search_works.json'
+2026-09-13 04:43:16 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:43:16 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:51:35 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:56:50 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:02 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:02 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:02 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:02 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:02 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:10 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:12 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:12 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:12 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:12 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor
+2026-09-13 04:57:25 | DEBUG    | asyncio:__init__:634 - Using proactor: IocpProactor

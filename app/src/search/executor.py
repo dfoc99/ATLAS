@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 from fastmcp import Client
-from src.config.config import config
+from src.config.config import config, get_knowledge_path
 import logging
 from src.logger import setup_logger
 from src.models.state_models import ListPlans
@@ -31,14 +31,16 @@ def serialize(obj):
         
 
 class MCPExecutor:
-    def __init__(self):
-        self.client = Client("http://127.0.0.1:8000/mcp")  # one per executor/flow
+    def __init__(self, mcp_url="http://127.0.0.1:8000/mcp", output_dir=None):
+        self.client = Client(mcp_url)
         self.results = []
         self.search = config.get("SEARCH")
+        self.output_dir = Path(output_dir) if output_dir else get_knowledge_path()
+        self.output_dir.mkdir(parents=True, exist_ok=True)
         
     def save_result(self, tool_name: str = "unknown_tool"):
         file = f"{tool_name}.json"
-        file_path = Path(self.search.get("OUTPUT")) / file
+        file_path = self.output_dir / file
         logger.info("FILE PATH: %s", file_path)        
         with open(file_path, "w", encoding="utf-8") as f:
             json.dump(self.results, f, indent=4, default=str)
@@ -57,3 +59,4 @@ class MCPExecutor:
                 })
                 self.save_result(tool_name=plan.tool_name)
                 logger.info("Result: %s", tool_result)
+            return self.results

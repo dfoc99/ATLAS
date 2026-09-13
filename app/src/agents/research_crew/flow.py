@@ -48,11 +48,16 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
             space: str,
             mcp_tools: list[Tool],
             research_instructions: ResearchInstructions,
+            mcp_url: str = "http://127.0.0.1:8000/mcp",
+            output_dir=None,
+            pdf_dir=None,
         ):
         super().__init__()
 
         self.space = space
-        self.mcp_executor = MCPExecutor()
+        self.mcp_executor = MCPExecutor(mcp_url=mcp_url, output_dir=output_dir)
+        self.output_dir = output_dir
+        self.pdf_dir = pdf_dir
         self.mcp_tools = mcp_tools
 
         self.state.tools = ToolsList(
@@ -154,7 +159,10 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
     @observe()
     async def filtering_layer(self):
         logger.info("=== FILTER LAYER ===")
-        FilterEngineRegistry().execution_all()
+        FilterEngineRegistry(
+            knowledge_dir=self.output_dir,
+            pdf_dir=self.pdf_dir,
+        ).execution_all()
 
 
     def _render_previous_results(self) -> str:

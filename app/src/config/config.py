@@ -18,6 +18,19 @@ def find_project_root(start: Path) -> Path:
 
 PROJECT_ROOT = find_project_root(Path(__file__).resolve())
 CONFIG_DIR = PROJECT_ROOT / "config"
+REPOSITORY_ROOT = PROJECT_ROOT.parent
+KNOWLEDGE_ROOT = REPOSITORY_ROOT / "knowledge"
+PDFS_ROOT = REPOSITORY_ROOT / "pdfs"
+
+
+def get_knowledge_path() -> Path:
+    return KNOWLEDGE_ROOT
+
+
+def get_pdfs_path() -> Path:
+    return PDFS_ROOT
+
+
 class ConfigLoader:
     """
     Loads every config file found inside the project's `config/` folder

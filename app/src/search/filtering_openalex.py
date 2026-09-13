@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import logging
 
-from src.config.config import config
+from src.config.config import config, get_knowledge_path, get_pdfs_path
 from src.logger import setup_logger
 from src.search.pdf_resolver import PDFResolver, PDFNotFoundError
 
@@ -12,9 +12,11 @@ logger = logging.getLogger(__name__)
 
 
 class OpenAlexFilterEngine:
-    def __init__(self, data_files=None):
-        self.path_to_knowledge = Path(config.get("SEARCH").get("OUTPUT"))
-        self.path_to_pdfs = Path(config.get("PDFs"))
+    def __init__(self, data_files=None, knowledge_dir=None, pdf_dir=None):
+        self.path_to_knowledge = (
+            Path(knowledge_dir) if knowledge_dir else get_knowledge_path()
+        )
+        self.path_to_pdfs = Path(pdf_dir) if pdf_dir else get_pdfs_path()
         self.check_folders_exist()
         self.resolver = PDFResolver()
         self.data_files = data_files or [
