@@ -8,6 +8,7 @@ import logging
 import yaml
 from src.logger import setup_logger
 from src.config.config import config
+from src.search.filter_registry import FilterEngineRegistry
 from src.search.executor import MCPExecutor
 from src.models.state_models import (
     ResearchFlowState,
@@ -42,7 +43,12 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
         api_key=config.get("OPENAI_API_KEY"),
     )
 
-    def __init__(self, space: str, mcp_tools: list[Tool]):
+    def __init__(
+            self,
+            space: str,
+            mcp_tools: list[Tool],
+            research_instructions: ResearchInstructions,
+        ):
         super().__init__()
 
         self.space = space
@@ -54,15 +60,7 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
         )
 
         logger.info(f"Number of STATE TOOLS: {len(self.state.tools)}")
-
-        self.state.research_instructions = ResearchInstructions(
-            focus=[
-                "Agentic, AI, LLMs, OpenAI, Anthropic, Gemini"
-            ],
-            constraints=[],
-            priorities=[],
-            excluded_topics=[],
-        )
+        self.state.research_instructions = research_instructions
 
     @start()
     @observe()
@@ -81,19 +79,8 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
         )
         
         self.state.list_plans = valid_plans
-
         return valid_plans
-    
-    @listen(planner)
-    @observe()
-    async def search_layer(self):
-        logger.info("=== SEARCH LAYER ===")
-        logger.info("state.list_plans type:", type(self.state.list_plans))
-        logger.info(f"state.list_plans: {self.state.list_plans!r}")
-        await self.mcp_executor.execute_search_for_all_tools(self.state.list_plans)
-        logger.info("Done")
 
-    @listen(search_layer)
     @observe()
     async def _plan_for_tool(
             self,
@@ -122,7 +109,6 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
         )
 
         prompts = _load_prompts()["plan_for_tool"]
-
         messages = [
             {"role": "system", "content": prompts["system"]},
             {
@@ -134,7 +120,6 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
                 ),
             },
         ]
-
         response = self.llm.call(messages=messages)
         
         try:
@@ -156,6 +141,21 @@ class MultiSourceResearchFlow(Flow[ResearchFlowState]):
                 f"LLM returned no plans, raw response: {response}"
             )
         return plans
+ 
+    @listen(planner)
+    @observe()
+    async def search_layer(self):
+        logger.info("=== SEARCH LAYER ===")
+        logger.info(f"state.list_plans: {self.state.list_plans!r}")
+        await self.mcp_executor.execute_search_for_all_tools(self.state.list_plans)
+        logger.info("Done")
+        
+    @listen(search_layer)
+    @observe()
+    async def filtering_layer(self):
+        logger.info("=== FILTER LAYER ===")
+        FilterEngineRegistry().execution_all()
+
 
     def _render_previous_results(self) -> str:
         if not self.state.results:

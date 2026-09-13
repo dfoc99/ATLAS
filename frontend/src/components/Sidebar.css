@@ -1,0 +1,65 @@
+.rail {
+  width: 168px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+}
+
+.rail-mark {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--paper);
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 8px;
+}
+
+.rail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rail-tab {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--paper-dim);
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.rail-tab:hover {
+  background: var(--panel-raised);
+  color: var(--paper);
+}
+
+.rail-tab.is-active {
+  background: var(--panel-raised);
+  border-left-color: var(--brass);
+  color: var(--paper);
+}
+
+.rail-tab-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rail-tab-hint {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--paper-dim);
+}
+
+.rail-tab.is-active .rail-tab-hint {
+  color: var(--brass);
+}

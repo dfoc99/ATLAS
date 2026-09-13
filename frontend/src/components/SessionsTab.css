@@ -1,0 +1,111 @@
+.sessions-tab {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.sessions-list {
+  width: 260px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--panel);
+  padding: 20px 0;
+  overflow-y: auto;
+}
+
+.sessions-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 14px;
+}
+
+.sessions-list-head h2 {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.btn-new {
+  background: transparent;
+  border: 1px solid var(--brass-dim);
+  color: var(--brass);
+  border-radius: 3px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.btn-new:hover { background: var(--brass-dim); color: var(--ink); }
+
+.sessions-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sessions-list li {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.session-item {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--paper-dim);
+}
+
+.session-item:hover { background: var(--panel-raised); color: var(--paper); }
+.session-item.is-active {
+  background: var(--panel-raised);
+  border-left-color: var(--teal);
+  color: var(--paper);
+}
+
+.session-title {
+  font-size: 13.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.session-date {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--paper-dim);
+}
+
+.session-delete {
+  background: transparent;
+  border: none;
+  color: var(--paper-dim);
+  padding: 0 12px;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.sessions-list li:hover .session-delete { opacity: 1; }
+.session-delete:hover { color: var(--brick); }
+
+.sessions-chat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.chat-empty {
+  margin: auto;
+  color: var(--paper-dim);
+  font-size: 14px;
+}
+
+.muted { color: var(--paper-dim); font-size: 13px; padding: 0 16px; }
+.error { color: var(--brick); font-size: 13px; padding: 0 16px; }

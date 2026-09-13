@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --ink: #14181c;
+  --panel: #1b2127;
+  --panel-raised: #212831;
+  --rule: #313a44;
+  --paper: #e8e6dd;
+  --paper-dim: #9aa2ac;
+  --brass: #c9a227;
+  --brass-dim: #8a7223;
+  --teal: #4fa3a0;
+  --brick: #c2554a;
+
+  --serif: 'Source Serif 4', Georgia, serif;
+  --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--brass-dim);
+  color: var(--ink);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+a { color: var(--teal); }
+
+.scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}

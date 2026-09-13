@@ -12,7 +12,8 @@ class ResearchInstructions(BaseModel):
     constraints: list[str] = Field(default_factory=list)
     priorities: list[str] = Field(default_factory=list)
     excluded_topics: list[str] = Field(default_factory=list)
-
+    results_per_search: int = Field(default=10, ge=1)
+    
     def to_prompt(self) -> str:
         sections = []
 
@@ -39,6 +40,11 @@ class ResearchInstructions(BaseModel):
                 "Topics to avoid:\n"
                 + "\n".join(f"- {x}" for x in self.excluded_topics)
             )
+
+        sections.append(
+            f"Number of search results:\n"
+            f"- The Plan should only return up to {self.results_per_search} search results."
+        )
 
         return "\n\n".join(sections)
 

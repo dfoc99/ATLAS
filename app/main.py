@@ -5,13 +5,17 @@
 import asyncio
 from pprint import pprint
 from src.agents.research_crew.flow import MultiSourceResearchFlow
-from src.models.state_models import Tool
+from src.models.state_models import Tool, ResearchInstructions
 import logging
 from src.logger import setup_logger
 from fastmcp import Client
+import os
 
 setup_logger(default_level=logging.DEBUG)
 logger = logging.getLogger(__name__)
+
+project_root = os.getcwd()
+print("Project Root: ", project_root)
 
 # ---------------------------------------
 # MCP Client
@@ -22,11 +26,14 @@ mcp_client = Client("http://127.0.0.1:8000/mcp")
 async def run_space(
         space: str,
         tools: list[Tool],
+        research_instructions: ResearchInstructions,
     )-> tuple[str,dict]:
     
     flow = MultiSourceResearchFlow(
         space=space,
         mcp_tools=tools,
+        research_instructions=research_instructions,
+
     )
     try:
         result = await flow.kickoff_async()
@@ -37,16 +44,26 @@ async def run_space(
         raise
         # return space, {"error": str(exc)}
 
-async def run_spaces(tools_spaces: dict[str,list[Tool]])-> dict:
-    
+async def run_spaces(
+        tools_spaces: dict[str, list[Tool]],
+        research_instructions: dict[str, ResearchInstructions],
+    ) -> dict:
+
     tasks = [
-        run_space(space,tools)
+        run_space(
+            space=space,
+            tools=tools,
+            research_instructions=research_instructions.get(
+                space,
+                ResearchInstructions(),
+            ),
+        )
         for space, tools in tools_spaces.items()
         if tools
     ]
+
     results = await asyncio.gather(*tasks)
     return dict(results)
-
 
 # ---------------------------------------
 # Main
@@ -57,12 +74,82 @@ async def main():
         tools = await mcp_client.list_tools()
 
         mapping = [
-            "github",
-            "arxiv",
-            "dev",
-            "hackernews",
-            "gnews",
+            # "arxiv",
+            # "github",
+            # "dev",
+            # "hackernews",
+            # "gnews",
+            "openalex"
         ]
+
+        research_instructions = {
+            "openalex":ResearchInstructions(
+                focus=[
+                    "Agentic AI",
+                    "LLMs",
+                    "AI agents",
+                    "LLM reasoning",
+                    "Tool use in AI",
+                ],
+                constraints=[
+                    "Focus on recent research",
+                ],
+                priorities=[
+                    "Prefer primary research",
+                    "Prefer highly relevant papers",
+                ],
+                excluded_topics=[],
+            ),
+            "arxiv": ResearchInstructions(
+                focus=[
+                    "Agentic AI",
+                    "LLMs",
+                    "AI agents",
+                    "LLM reasoning",
+                    "Tool use in AI",
+                ],
+                constraints=[
+                    "Focus on recent research",
+                ],
+                priorities=[
+                    "Prefer primary research",
+                    "Prefer highly relevant papers",
+                ],
+                excluded_topics=[],
+            ),
+
+            "github": ResearchInstructions(
+                focus=[
+                    "Agentic AI",
+                    "LLM frameworks",
+                    "AI agent implementations",
+                ],
+                constraints=[],
+                priorities=[
+                    "Prefer actively maintained repositories",
+                    "Prefer official repositories",
+                ],
+                excluded_topics=[],
+            ),
+            "dev": ResearchInstructions(
+                            focus=[
+                                "Agentic AI",
+                                "LLMs",
+                                "AI agents",
+                                "LLM reasoning",
+                                "Tool use in AI",
+                            ],
+                            constraints=[
+                                "Focus on recent research",
+                            ],
+                            priorities=[
+                                "Prefer primary research",
+                                "Prefer highly relevant papers",
+                            ],
+                            excluded_topics=[],
+                        ),
+        }
+
         tools_spaces = {
             space: [
                 Tool(
@@ -75,22 +162,14 @@ async def main():
             ]
             for space in mapping
         }
-    results = await run_spaces(tools_spaces)
-    logger.info("Results:\n\n", results)
 
-# def main():
-#     folder = Path("./knowledge")
-#     for file in folder.iterdir():
-#         print(file)
-#         file = json.loads(Path(file).read_text())
-#         print(f"loaded {len(file)} raw results")
-        # deduped = dedupe(file)
-        # print(f"after dedupe: {len(deduped)} ({len(file) - len(deduped)} version-duplicates removed)")
-        
-    # deduped = dedupe(papers)
-    # print(f"after dedupe: {len(deduped)} ({len(papers) - len(deduped)} version-duplicates removed)")
+    results = await run_spaces(
+        tools_spaces,
+        research_instructions,
+    )
 
-
+    logger.info("Results:\n\n%s", results)
+    
 import re
 import os
 import sys

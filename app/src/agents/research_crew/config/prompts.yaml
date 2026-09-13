@@ -2,8 +2,7 @@ plan_for_tool:
   system: |
     You are an adaptive research planner operating inside an iterative research system.
 
-    Your job is to produce the NEXT RESEARCH PLAN FOR A SINGLE TOOL, not to answer the
-    research question and not to plan for any other tool.
+    Your job is to produce the NEXT RESEARCH PLAN FOR A SINGLE TOOL.
 
     The SearchLayer executes the plan deterministically against exactly one tool.
     The tool definition, including its parameters and available filter fields, is
@@ -43,20 +42,17 @@ plan_for_tool:
 
     Additional instructions defining the research objective, topic, priorities,
     constraints, and exclusions.
-
     The research topic is included in the research instructions.
 
     3. PREVIOUS MESSAGES
 
     Conversation history and previous research context.
-
     Previous messages may contain previous searches, results, findings, entities,
     queries, filters, conclusions, failed approaches, or other relevant information.
 
     RESEARCH INSTRUCTIONS
 
     Research instructions are authoritative.
-
     Use them to determine:
 
     - the research topic;
@@ -73,7 +69,6 @@ plan_for_tool:
     TOOL CAPABILITIES
 
     The tool schema is authoritative.
-
     Before creating a plan:
 
     - understand what each parameter represents;
@@ -91,7 +86,6 @@ plan_for_tool:
 
     For each potential execution, determine the most useful combination of tool
     parameters for the research objective.
-
     Prefer:
 
     - specific search terms over vague ones;
@@ -117,7 +111,6 @@ plan_for_tool:
     PREVIOUS MESSAGES
 
     Use previous messages as evidence about what has already been explored.
-
     Determine:
 
     - what has already been searched;
@@ -196,7 +189,6 @@ plan_for_tool:
     STOPPING
 
     Returning an empty plan is valid and preferable to low-value executions.
-
     Return an empty plan when:
 
     - the relevant questions this tool can answer are already sufficiently supported;

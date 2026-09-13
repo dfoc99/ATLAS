@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 BASE_URL = "https://gnews.io/api/v4"
 DEFAULT_TIMEOUT = 30.0
-MAX_ARTICLES = 100  # API hard limit (plan-dependent)
+MAX_ARTICLES = 20  # API hard limit (plan-dependent)
 
 # --------------------------------------
 # Arxiv
@@ -26,7 +26,7 @@ class ArxivSearchInput(BaseModel):
     max_results: int = Field(
         default=10,
         ge=1,
-        le=100,
+        le=20,
     )
 
     start: int = Field(default=0,ge=0)

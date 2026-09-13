@@ -7,7 +7,10 @@ import time
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
+from urllib.error import HTTPError
 
 from fastmcp import FastMCP
 from src.config.config import config
@@ -26,6 +29,10 @@ _last_request_time = 0.0
 _rate_limit_lock = threading.Lock()
 
 MIN_INTERVAL = int(arxiv_config.get("MIN_INTERVAL"))
+MAX_RETRIES = int(arxiv_config.get("MAX_RETRIES", 3))
+BACKOFF_BASE = float(arxiv_config.get("BACKOFF_BASE", 3.0))
+BACKOFF_MAX = float(arxiv_config.get("BACKOFF_MAX", 30.0))
+REQUEST_TIMEOUT = float(arxiv_config.get("REQUEST_TIMEOUT", 240.0))
 
 
 def _wait_for_rate_limit() -> None:
@@ -40,6 +47,39 @@ def _wait_for_rate_limit() -> None:
             time.sleep(MIN_INTERVAL - elapsed)
 
         _last_request_time = time.monotonic()
+
+
+def _retry_after_seconds(error: HTTPError) -> float | None:
+    """Parse Retry-After as seconds or an HTTP date."""
+    value = error.headers.get("Retry-After") if error.headers else None
+
+    if not value:
+        return None
+
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+
+    try:
+        retry_at = parsedate_to_datetime(value)
+        if retry_at.tzinfo is None:
+            return None
+
+        return max(
+            0.0,
+            (retry_at - datetime.now(timezone.utc)).total_seconds(),
+        )
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _backoff_seconds(attempt: int) -> float:
+    """Return capped exponential backoff for a retry attempt."""
+    return min(
+        BACKOFF_BASE * (2 ** (attempt - 1)),
+        BACKOFF_MAX,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -263,7 +303,7 @@ def search_arxiv(input: ArxivSearchInput) -> list[dict[str, Any]]:
     if not query:
         return []
 
-    max_results = max(1, min(int(input.max_results), 100))
+    max_results = max(1, min(int(input.max_results), 20))
 
     start = max(0, int(getattr(input, "start", 0)))
 
@@ -304,24 +344,60 @@ def search_arxiv(input: ArxivSearchInput) -> list[dict[str, Any]]:
 
     url = f"{ARXIV_API_URL}?{urllib.parse.urlencode(params)}"
 
-    try:
-        request = urllib.request.Request(
-            url,
-            headers={
-                "User-Agent": "ArxivSearchMCP/1.0",
-                "Accept": "application/atom+xml",
-            },
-        )
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "ArxivSearchMCP/1.0",
+            "Accept": "application/atom+xml",
+        },
+    )
 
-        with urllib.request.urlopen(request, timeout=30) as response:
-            xml_data = response.read()
+    for attempt in range(1, MAX_RETRIES + 2):
+        try:
+            with urllib.request.urlopen(
+                request,
+                timeout=REQUEST_TIMEOUT,
+            ) as response:
+                xml_data = response.read()
+            break
+        except HTTPError as exc:
+            if exc.code != 429 or attempt > MAX_RETRIES:
+                return [
+                    {
+                        "error": (
+                            "Error fetching from ArXiv API: "
+                            f"HTTP Error {exc.code}: {exc.reason}"
+                        ),
+                        "query": query,
+                    }
+                ]
 
-    except Exception as exc:
-        # Return a structured error rather than mixing errors into
-        # the normal paper-result schema.
+            delay = _retry_after_seconds(exc)
+            if delay is None:
+                delay = _backoff_seconds(attempt)
+
+            time.sleep(min(delay, BACKOFF_MAX))
+        except TimeoutError as exc:
+            return [
+                {
+                    "error": (
+                        "Error fetching from ArXiv API: "
+                        f"request timed out after {REQUEST_TIMEOUT:.0f} seconds"
+                    ),
+                    "query": query,
+                }
+            ]
+        except Exception as exc:
+            return [
+                {
+                    "error": f"Error fetching from ArXiv API: {exc}",
+                    "query": query,
+                }
+            ]
+    else:
         return [
             {
-                "error": f"Error fetching from ArXiv API: {exc}",
+                "error": "Error fetching from ArXiv API: retries exhausted.",
                 "query": query,
             }
         ]

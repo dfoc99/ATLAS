@@ -9,6 +9,7 @@ from src.mcp.dev.server import dev_mcp
 from src.mcp.github.server import github_mcp
 from src.mcp.hackernews.server import hackernews_mcp
 from src.mcp.gnews.server import gnews_mcp
+from src.mcp.openalex.server import openalex_mcp
 
 
 mcp = FastMCP(
@@ -24,6 +25,7 @@ mcp.mount(dev_mcp, namespace="dev")
 mcp.mount(github_mcp, namespace="github")
 mcp.mount(hackernews_mcp, namespace="hackernews")
 mcp.mount(gnews_mcp, namespace="gnews")
+mcp.mount(openalex_mcp, namespace="openalex")
 
 @mcp.custom_route("/health", methods=["GET"])
 async def health_check(request: Request) -> JSONResponse:
