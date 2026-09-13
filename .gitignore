@@ -14,6 +14,8 @@ wheels/
 basics-qa-python
 *./output
 *./data
+*./pdfs
+*./knowledge
 
 # Virtual environments
 *.env
